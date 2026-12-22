@@ -1,33 +1,37 @@
-### Visual Studio Code
+### IDE Settings
 
-*.code-workspace
-**/.vscode/
+/*.code-workspace
+/**/.vscode/
 
-### Environment
+### Environmental Dependency and Build Files
 
-.env
-.env.*
-!.env.example
+/client/node_modules/
+/client/dist/
+/server/build/
 
-### CodeWhale
+### Private Environments
 
-**/.codewhale/*
-!**/.codewhale/constitution.json
-.deepseek/
+/**/.env
 
-### Test File
+### Agent Tools
 
-temp/
-tmp/
+/**/.codewhale
+/**/.deepseek/
 
-**/[Ll][Oo][Gg]/
-**/*.[Ll][Oo][Gg]
-**/*.[Ll][Oo][Gg].*
+### Temp and Log Files
 
-### Third-party dependencies
+/**/temp/
+/**/tmp/
 
-server/third_party/
+/**/log/
+/**/*.log
+
+### Third party Dependencies
+
+/AGENTS/
+/server/third_party/
 
 ### TODO LIST
 
-**/[Tt][Oo][Dd][Oo].*
+/**/[Tt][Oo][Dd][Oo]/
+/**/[Tt][Oo][Dd][Oo].*
