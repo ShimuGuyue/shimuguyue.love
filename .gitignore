@@ -3,6 +3,12 @@
 /*.code-workspace
 /**/.vscode/
 
+### Environmental Dependency and Build Files
+
+/client/node_modules/
+/client/dist/
+/server/build/
+
 ### Private Environments
 
 /**/.env
@@ -27,4 +33,5 @@
 
 ### TODO LIST
 
-**/[Tt][Oo][Dd][Oo].*
+/**/[Tt][Oo][Dd][Oo]/
+/**/[Tt][Oo][Dd][Oo].*
