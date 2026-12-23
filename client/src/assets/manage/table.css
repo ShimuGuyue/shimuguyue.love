@@ -284,24 +284,20 @@ html.dark .users-table {
 
 /* ── 列宽 ── */
 
-.blogs-table__file-path {
-  width: 24%;
-}
-
 .blogs-table__title {
-  width: 16%;
+  width: 25%;
 }
 
 .blogs-table__category {
-  width: 10%;
+  width: 15%;
 }
 
 .blogs-table__tags {
-  width: 24%;
+  width: 30%;
 }
 
 .blogs-table__content {
-  width: 14%;
+  width: 20%;
 }
 
 .blogs-table__update-time {

@@ -9,16 +9,13 @@ interface BlogRow {
   id: number
   title: string
   categories: string[]
-  file_name: string | null
   tags: string[]
   update_time: string
 }
 
-/** 编辑模式下的行草稿：可编辑存储文件名、标题、分类、标签 */
+/** 编辑模式下的行草稿：可编辑标题、分类、标签 */
 interface BlogDraft {
   id: number
-  old_file_name: string
-  file_name: string
   title: string
   categories: string
   tags: string
@@ -45,8 +42,6 @@ const drafts = ref<BlogDraft[]>([])
 /** 分页：每页固定 15 条（与用户管理页保持一致） */
 const PAGE_SIZE = 15
 
-/// 存储文件名只允许英文字母、数字、下划线与连字符
-const FILE_NAME_RE = /^[A-Za-z0-9_-]+$/
 const page = ref(1)
 
 const pageCount = computed(() =>
@@ -154,8 +149,6 @@ function startEdit() {
   drafts.value = blogs.value.map((blog) => {
     return {
       id: blog.id,
-      old_file_name: blog.file_name ?? '',
-      file_name: blog.file_name ?? '',
       title: blog.title,
       categories: blog.categories.join(', '),
       tags: blog.tags.join(', '),
@@ -194,10 +187,6 @@ async function saveChanges() {
         return
       }
     }
-    if (!FILE_NAME_RE.test(draft.file_name)) {
-      window.alert('博客文件名只能包含英文字母、数字、下划线和连字符')
-      return
-    }
     for (const tag of listToArray(draft.tags)) {
       if (META_RE.test(tag)) {
         window.alert('标签 含有特殊字符')
@@ -206,14 +195,14 @@ async function saveChanges() {
     }
   }
 
-  // 保存前先校验：编辑后的存储文件名不允许重复，避免“先改第一个、其余报错”
-  const pathSeen = new Set<string>()
+  // 标题同时作为存储文件名，保存前先校验标题不重复，避免“先改第一个、其余报错”
+  const titleSeen = new Set<string>()
   for (const draft of drafts.value) {
-    if (pathSeen.has(draft.file_name)) {
-      window.alert(`存在重复的博客文件名：${draft.file_name}`)
+    if (titleSeen.has(draft.title)) {
+      window.alert(`存在重复的博客标题：${draft.title}`)
       return
     }
-    pathSeen.add(draft.file_name)
+    titleSeen.add(draft.title)
   }
 
   saving.value = true
@@ -227,12 +216,11 @@ async function saveChanges() {
       const changed =
         draft.title !== original.title ||
         categoryList.join(',') !== original.categories.join(',') ||
-        tagList.join(',') !== original.tags.join(',') ||
-        draft.file_name !== (original.file_name ?? '')
+        tagList.join(',') !== original.tags.join(',')
       if (!changed) continue
 
       // 更新接口需要 description 与 content，先从详情接口取回
-      const getResp = await fetch('/api/blog?file_name=' + encodeURIComponent(draft.old_file_name))
+      const getResp = await fetch('/api/blog?id=' + draft.id)
       const existing = await getResp.json().catch(() => ({}))
       if (!getResp.ok) {
         window.alert(existing.error ?? '获取博客内容失败')
@@ -251,8 +239,7 @@ async function saveChanges() {
           categories: categoryList,
           tags: tagList,
           update_time: existing.update_time ?? '',
-          file_name: draft.file_name,
-          old_file_name: draft.old_file_name,
+          id: draft.id,
           content: existing.content ?? '',
           from_manage: true,
         }),
@@ -338,7 +325,6 @@ async function saveChanges() {
               <th class="blogs-table__title">标题</th>
               <th class="blogs-table__category">关联分类</th>
               <th class="blogs-table__tags">关联标签</th>
-              <th class="blogs-table__file-path">博客文件名</th>
               <th class="blogs-table__content">博客详情</th>
               <th class="blogs-table__update-time">更新时间</th>
             </tr>
@@ -384,22 +370,10 @@ async function saveChanges() {
                   </div>
                 </template>
               </td>
-              <td class="blogs-table__file-path">
-                <input
-                  v-if="editing && row.draft"
-                  v-model="row.draft.file_name"
-                  class="blogs-table__input"
-                  placeholder="仅限英文字母、数字、_、-"
-                />
-                <span v-else-if="row.blog?.file_name" :title="row.blog.file_name">
-                  {{ row.blog.file_name }}
-                </span>
-                <span v-else-if="row.blog" class="blogs-hint">无</span>
-              </td>
               <td class="blogs-table__content">
-                <div v-if="row.blog?.file_name" class="blogs-table__content-view">
+                <div v-if="row.blog" class="blogs-table__content-view">
                   <RouterLink
-                    :to="{ name: 'blog-detail', params: { file_name: row.blog.file_name } }"
+                    :to="{ name: 'blog-detail', params: { id: row.blog.id } }"
                     target="_blank"
                     rel="noopener"
                     class="manage-btn manage-btn--primary blogs-table__link"
@@ -407,7 +381,7 @@ async function saveChanges() {
                     博客详情
                   </RouterLink>
                   <RouterLink
-                    :to="{ name: 'blog-edit', params: { file_name: row.blog.file_name } }"
+                    :to="{ name: 'blog-edit', params: { id: row.blog.id } }"
                     target="_blank"
                     rel="noopener"
                     class="manage-btn manage-btn--primary blogs-table__link"
@@ -415,7 +389,7 @@ async function saveChanges() {
                     内容编辑
                   </RouterLink>
                 </div>
-                <span v-else-if="row.blog" class="blogs-hint">无</span>
+                <span v-else class="blogs-hint">无</span>
               </td>
               <td class="blogs-table__update-time">
                 <span v-if="row.blog?.update_time">{{ row.blog.update_time }}</span>

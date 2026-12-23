@@ -6,6 +6,7 @@
 #include "http/handlers/blog_edit.h"
 
 #include <algorithm>
+#include <charconv>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -132,11 +133,10 @@ namespace http
                 const auto description = body.value("description", "");
                 const auto categories  = body.value("categories", nlohmann::json::array());
                 const auto tags        = body.value("tags", nlohmann::json::array());
-                const auto file_name   = body.value("file_name", "");
                 const auto content     = body.value("content", "");
 
                 // 字段校验
-                for (auto field : nlohmann::json{ title, description, categories, tags, file_name, content })
+                for (auto field : nlohmann::json{ title, description, categories, tags, content })
                 {
                     if (field.empty())
                     {
@@ -192,17 +192,6 @@ namespace http
                     return;
                 }
 
-                if (auto err = doc::valid_blog_file_name(file_name))
-                {
-                    spdlog::info("{}失败：{}。", ACTION, *err);
-
-                    res.status = 400;
-
-                    json["error"] = *err;
-                    res.set_content(json.dump(), "application/json");
-                    return;
-                }
-
                 // 调用博客保存逻辑
                 doc::BlogContent blog{
                     .title       = title,
@@ -211,23 +200,24 @@ namespace http
                     .tags        = tag_list,
                     .content     = content,
                     .date        = date,
-                    .file_name   = file_name
                 };
 
-                if (auto err = doc::save_blog(conn, blog))
+                auto saved_id = doc::save_blog(conn, blog);
+                if (!saved_id)
                 {
-                    spdlog::error("{}失败：{}", ACTION, *err);
+                    spdlog::error("{}失败：{}", ACTION, saved_id.error());
 
                     res.status = 500;
 
-                    json["error"] = *err;
+                    json["error"] = saved_id.error();
                     res.set_content(json.dump(), "application/json");
                     return;
                 }
 
-                spdlog::info("{}成功：{}。", ACTION, file_name);
+                spdlog::info("{}成功：{}。", ACTION, *saved_id);
 
-                json["ok"] = true;
+                json["ok"]  = true;
+                json["id"]  = *saved_id;
                 res.set_content(json.dump(), "application/json");
 
                 // 删除旧缓存
@@ -310,16 +300,27 @@ namespace http
                     return;
                 }
 
+                if (!body.contains("id") || !body["id"].is_number_integer()
+                ||  body["id"].get<int>() <= 0)
+                {
+                    spdlog::info("{}失败：缺少或无效的 id 参数。", ACTION);
+
+                    res.status = 400;
+
+                    json["error"] = "缺少或无效的 id 参数";
+                    res.set_content(json.dump(), "application/json");
+                    return;
+                }
+                const int blog_id = body["id"].get<int>();
+
                 const auto title         = body.value("title", "");
                 const auto description   = body.value("description", "");
                 const auto content       = body.value("content", "");
-                const auto file_name     = body.value("file_name", "");
-                const auto old_file_name = body.value("old_file_name", "");
                 const auto categories    = body.value("categories", nlohmann::json::array());
                 const auto tags          = body.value("tags", nlohmann::json::array());
 
                 // 字段校验
-                for (auto field : nlohmann::json{ title, description, categories, tags, file_name, content })
+                for (auto field : nlohmann::json{ title, description, categories, tags, content })
                 {
                     if (field.empty())
                     {
@@ -375,17 +376,6 @@ namespace http
                     return;
                 }
 
-                if (auto err = doc::valid_blog_file_name(file_name))
-                {
-                    spdlog::info("{}失败：{}。", ACTION, *err);
-
-                    res.status = 400;
-
-                    json["error"] = *err;
-                    res.set_content(json.dump(), "application/json");
-                    return;
-                }
-
                 // 调用更新博客逻辑
                 doc::BlogContent blog{
                     .title       = title,
@@ -394,10 +384,9 @@ namespace http
                     .tags        = tag_list,
                     .content     = content,
                     .date        = date,
-                    .file_name   = file_name
                 };
 
-                if (auto err = doc::update_blog(conn, blog, old_file_name))
+                if (auto err = doc::update_blog(conn, blog, blog_id))
                 {
                     spdlog::error("{}失败：{}", ACTION, *err);
 
@@ -408,17 +397,17 @@ namespace http
                     return;
                 }
 
-                spdlog::info("{}成功：{}。", ACTION, file_name);
+                spdlog::info("{}成功：{}。", ACTION, blog_id);
 
                 json["ok"] = true;
+                json["id"] = blog_id;
                 res.set_content(json.dump(), "application/json");
 
                 // 删除旧缓存
                 cache::invalidate_prefix("api-cache:/api/blogs");
                 cache::invalidate_prefix("api-cache:/api/categories");
                 cache::invalidate_prefix("api-cache:/api/tags");
-                cache::del(cache::cache_key("/api/blog", { { "file_name", old_file_name } }));
-                cache::del(cache::cache_key("/api/blog", { { "file_name", file_name } }));
+                cache::del(cache::cache_key("/api/blog", { { "id", std::to_string(blog_id) } }));
             }
         );
     }
@@ -487,20 +476,21 @@ namespace http
                     return;
                 }
 
-                const auto file_name = body.value("file_name", "");
-                if (file_name.empty())
+                if (!body.contains("id") || !body["id"].is_number_integer()
+                ||  body["id"].get<int>() <= 0)
                 {
-                    spdlog::info("{}失败：缺少 file_name 参数。", ACTION);
+                    spdlog::info("{}失败：缺少或无效的 id 参数。", ACTION);
 
                     res.status = 400;
 
-                    json["error"] = "缺少 file_name 参数";
+                    json["error"] = "缺少或无效的 id 参数";
                     res.set_content(json.dump(), "application/json");
                     return;
                 }
+                const int blog_id = body["id"].get<int>();
 
                 // 调用博客删除逻辑
-                if (auto err = doc::delete_blog(conn, file_name))
+                if (auto err = doc::delete_blog(conn, blog_id))
                 {
                     spdlog::error("{}失败：{}", ACTION, *err);
 
@@ -511,7 +501,7 @@ namespace http
                     return;
                 }
 
-                spdlog::info("{}成功：{}。", ACTION, file_name);
+                spdlog::info("{}成功：{}。", ACTION, blog_id);
 
                 json["ok"] = true;
                 res.set_content(json.dump(), "application/json");
@@ -520,7 +510,7 @@ namespace http
                 cache::invalidate_prefix("api-cache:/api/blogs");
                 cache::invalidate_prefix("api-cache:/api/categories");
                 cache::invalidate_prefix("api-cache:/api/tags");
-                cache::del(cache::cache_key("/api/blog", { { "file_name", file_name } }));
+                cache::del(cache::cache_key("/api/blog", { { "id", std::to_string(blog_id) } }));
             }
         );
     }
@@ -577,22 +567,39 @@ namespace http
                     return;
                 }
 
-                if (!req.has_param("file_name"))
+                if (!req.has_param("id"))
                 {
-                    spdlog::debug("{}失败：缺少 file_name 参数。", ACTION);
+                    spdlog::debug("{}失败：缺少 id 参数。", ACTION);
 
                     res.status = 400;
 
-                    json["error"] = "缺少 file_name 参数";
+                    json["error"] = "缺少 id 参数";
                     res.set_content(json.dump(), "application/json");
                     return;
                 }
 
-                const std::string& file_name = req.get_param_value("file_name");
-                auto blog = doc::get_blog_by_file_name(conn, file_name);
+                const auto& id_raw = req.get_param_value("id");
+                int blog_id{ 0 };
+                const auto [ptr, parse_ec] = std::from_chars(
+                    id_raw.data(),
+                    id_raw.data() + id_raw.size(),
+                    blog_id
+                );
+                if (parse_ec != std::errc{} || ptr != id_raw.data() + id_raw.size() || blog_id <= 0)
+                {
+                    spdlog::debug("{}失败：无效的 id 参数。", ACTION);
+
+                    res.status = 400;
+
+                    json["error"] = "无效的 id 参数";
+                    res.set_content(json.dump(), "application/json");
+                    return;
+                }
+
+                auto blog = doc::get_blog_by_id(conn, blog_id);
                 if (!blog)
                 {
-                    spdlog::debug("{}失败：{} 不存在。", ACTION, file_name);
+                    spdlog::debug("{}失败：{} 不存在。", ACTION, blog_id);
 
                     res.status = 404;
 
@@ -602,7 +609,7 @@ namespace http
                 }
 
                 const auto blogs_root = std::filesystem::path{ config::config()["FILE_PATH"] } / "blogs";
-                const auto md_path = blogs_root / (file_name + ".md");
+                const auto md_path = blogs_root / (blog->title + ".md");
 
                 // 文件存在及权限检查
                 std::error_code ec;
@@ -622,7 +629,7 @@ namespace http
                 const auto rel         = std::filesystem::relative(resolved_md, resolved_root, ec);
                 if (ec || rel.empty() || rel.string().starts_with("../"))
                 {
-                    spdlog::error("{}失败：非法文件路径 {}", ACTION, file_name);
+                    spdlog::error("{}失败：非法文件路径 {}", ACTION, blog->title);
 
                     res.status = 400;
 
@@ -645,14 +652,14 @@ namespace http
                 std::ostringstream oss;
                 oss << ifs.rdbuf();
 
-                // 附件文件名：存储文件名 + .md
+                // 附件文件名：博客标题 + .md
                 res.set_header(
                     "Content-Disposition",
-                    "attachment; filename=\"blog.md\"; filename*=UTF-8''" + percent_encode(file_name + ".md")
+                    "attachment; filename=\"blog.md\"; filename*=UTF-8''" + percent_encode(blog->title + ".md")
                 );
                 res.set_content(oss.str(), "text/markdown");
 
-                spdlog::debug("{}成功：{}。", ACTION, file_name);
+                spdlog::debug("{}成功：{}。", ACTION, blog_id);
             }
         );
     }

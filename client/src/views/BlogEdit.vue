@@ -14,20 +14,17 @@ const mdProps = useMdProps()
 const route = useRoute()
 const router = useRouter()
 
-/// 是否为编辑模式（路由含 file_name 参数）
-const isEditing = computed(() => !!route.params.file_name)
+/// 是否为编辑模式（路由含 id 参数）
+const isEditing = computed(() => !!route.params.id)
 
 const title             = ref('')
 const description       = ref('')
 const categories        = ref('')
 const tags              = ref('')
-const fileName          = ref('')
-/// 存储文件名只允许英文字母、数字、下划线与连字符
-const FILE_NAME_RE      = /^[A-Za-z0-9_-]+$/
 /// 导入文件 frontmatter 中的更新时间（YYYY-MM-DD，未导入则为空）
 const updateTime        = ref('')
-/// 编辑模式下的原始存储文件名（新建时为 null）
-const editFileName      = ref<string | null>(isEditing.value ? String(route.params.file_name) : null)
+/// 编辑模式下的博客 ID（新建时为 null）
+const editId            = ref<string | null>(isEditing.value ? String(route.params.id) : null)
 /// 博客 Markdown 正文
 const content           = ref('')
 /// 编辑模式加载时的原始正文与更新时间（用于判断正文是否被修改）
@@ -39,7 +36,7 @@ const permissions       = ref<string[]>([])
 /// 判断是否有任何字段非空（有内容就拦截离开）
 function hasContent(): boolean {
   if (savedSuccessfully.value) return false
-  if (title.value || description.value || categories.value || tags.value || fileName.value) return true
+  if (title.value || description.value || categories.value || tags.value) return true
   if (content.value.trim()) return true
   return false
 }
@@ -73,16 +70,15 @@ onMounted(async () => {
   }
 
   // 编辑模式：加载已有博客数据
-  if (isEditing.value && editFileName.value) {
+  if (isEditing.value && editId.value) {
     try {
-      const resp = await fetch('/api/blog?file_name=' + encodeURIComponent(editFileName.value))
+      const resp = await fetch('/api/blog?id=' + encodeURIComponent(editId.value))
       if (resp.ok) {
         const data = await resp.json()
         title.value = data.title || ''
         description.value = data.description || ''
         categories.value = Array.isArray(data.categories) ? data.categories.join(', ') : ''
         tags.value = Array.isArray(data.tags) ? data.tags.join(', ') : ''
-        fileName.value = data.file_name || ''
         originalContent.value = data.content || ''
         originalUpdateTime.value = isValidDateString(data.update_time) ? data.update_time : ''
         updateTime.value = originalUpdateTime.value
@@ -137,7 +133,6 @@ async function importFile() {
       tags.value = Array.isArray(data.tags) ? data.tags.join(', ') : (data.tags || '')
       const importedUpdateTime = data.update_time || ''
       updateTime.value = isValidDateString(importedUpdateTime) ? importedUpdateTime : todayString()
-      fileName.value = data.file_name || ''
 
       content.value = data.content || ''
     } catch (e) {
@@ -197,8 +192,7 @@ async function saveBlog() {
   const tagList = tags.value.split(',').map(s => s.trim()).filter(Boolean)
   const contentText = content.value
 
-  if (!title.value || !description.value || !categoryList.length ||
-      !fileName.value || !contentText) {
+  if (!title.value || !description.value || !categoryList.length || !contentText) {
     alert('请填写所有字段后再保存')
     return
   }
@@ -221,10 +215,6 @@ async function saveBlog() {
     }
     return true;
   })) return;
-  if (!FILE_NAME_RE.test(fileName.value)) {
-    alert('存储文件名只能包含英文字母、数字、下划线和连字符')
-    return
-  }
   if (!tagList.every(tag => {
     if (META_RE.test(tag)) {
       alert(`标签 含有特殊字符`);
@@ -232,8 +222,7 @@ async function saveBlog() {
     }
     return true;
   })) return;
-  const isEdit = isEditing.value && editFileName.value != null
-  const newFilePath = fileName.value
+  const isEdit = isEditing.value && editId.value != null
   // 编辑模式：正文未修改时保留原更新时间，修改后更新为今天；新建时使用当前显示值
   const dateToSend = isEdit && content.value === originalContent.value
     ? originalUpdateTime.value
@@ -251,8 +240,7 @@ async function saveBlog() {
       categories: categoryList,
       tags: tagList,
       update_time: dateToSend,
-      file_name: fileName.value,
-      old_file_name: editFileName.value,
+      id: Number(editId.value),
       content: contentText,
     } : {
       title: title.value,
@@ -260,19 +248,19 @@ async function saveBlog() {
       categories: categoryList,
       tags: tagList,
       update_time: dateToSend,
-      file_name: fileName.value,
       content: contentText,
     }),
   })
 
+  const saved = await resp.json().catch(() => ({}))
   if (!resp.ok) {
-    const err = await resp.json().catch(() => ({ error: '保存失败' }))
-    alert(err.error || '保存失败')
+    alert(saved.error || '保存失败')
     return
   }
   savedSuccessfully.value = true
-  if (window.confirm('保存成功！是否立即跳转到博客页面？')) {
-    router.push({ name: 'blog-detail', params: { file_name: newFilePath } })
+  const savedId = saved.id ?? (isEdit ? Number(editId.value) : null)
+  if (window.confirm('保存成功！是否立即跳转到博客页面？') && savedId != null) {
+    router.push({ name: 'blog-detail', params: { id: String(savedId) } })
   }
 }
 </script>
@@ -297,11 +285,6 @@ async function saveBlog() {
           <div class="blog-edit__field">
             <label class="blog-edit__label">标签</label>
             <input v-model="tags" class="blog-edit__input" placeholder="用英文逗号分隔" />
-          </div>
-          <div class="blog-edit__field">
-            <label class="blog-edit__label">博客文件名</label>
-            <input v-model="fileName" class="blog-edit__input"
-              placeholder="仅限英文字母、数字、_、-" />
           </div>
           <div class="blog-edit__field">
             <label class="blog-edit__label">更新时间</label>

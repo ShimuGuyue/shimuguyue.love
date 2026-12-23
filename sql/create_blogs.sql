@@ -4,20 +4,18 @@
 
 CREATE TABLE blogs (
     id           SERIAL  PRIMARY KEY,
-    title        TEXT    NOT NULL,
+    title        TEXT    NOT NULL UNIQUE,
     description  TEXT    NOT NULL,
     update_time  DATE    NOT NULL DEFAULT CURRENT_DATE,
-    content      TEXT    NOT NULL,
-    file_name    TEXT    NOT NULL UNIQUE
+    content      TEXT    NOT NULL
 );
 
 COMMENT ON TABLE  blogs IS '博客表';
 COMMENT ON COLUMN blogs.id          IS '主键，自增';
-COMMENT ON COLUMN blogs.title       IS '博客标题';
+COMMENT ON COLUMN blogs.title       IS '博客标题，同时作为博客 .md 文件名（不含 .md 后缀）';
 COMMENT ON COLUMN blogs.description IS '描述';
 COMMENT ON COLUMN blogs.update_time IS '更新时间（精确到日）';
 COMMENT ON COLUMN blogs.content     IS '博客正文';
-COMMENT ON COLUMN blogs.file_name   IS '博客文件名（不含 .md 后缀，置于 $FILE_PATH/blogs 根目录）';
 
 
 

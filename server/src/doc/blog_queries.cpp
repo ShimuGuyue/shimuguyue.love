@@ -146,19 +146,20 @@ namespace
      * @param description    博客描述
      * @param category_names 分类名称列表
      * @param tag_names      标签名称列表
-     * @param file_name      文件名（不含 .md 后缀）
      * @return 校验成功 返回 std::nullopt，否则返回第一个失败字段的错误消息。
      */
     static auto validate_all_fields(
         std::string_view                title,
         std::string_view                description,
         const std::vector<std::string>& category_names,
-        const std::vector<std::string>& tag_names,
-        std::string_view                file_name)
+        const std::vector<std::string>& tag_names)
     -> std::optional<std::string>
     {
         if (auto err = validate_field("标题", title))
             return err;
+        // 标题同时作为 .md 文件名，需保证文件名长度不超过文件系统的 255 字节上限
+        if (title.size() > 252)
+            return "标题过长（作为文件名最多 252 字节）";
         if (auto err = validate_field("描述", description))
             return err;
         for (const auto& category : category_names)
@@ -171,26 +172,24 @@ namespace
             if (auto err = validate_field("标签", tag))
                 return err;
         }
-        if (auto err = doc::valid_blog_file_name(file_name))
-            return err;
         return std::nullopt;
     }
 
     /**
-     * @brief 按博客文件名查找博客 ID。
-     * @param txn       当前事务。
-     * @param file_name 博客文件名（不含 .md 后缀）。
-     * @return 查找成功返回博客 ID；否则返回 std::nullopt。
+     * @brief 按博客 ID 查找博客标题。
+     * @param txn 当前事务。
+     * @param id  博客 ID。
+     * @return 查找成功返回博客标题；否则返回 std::nullopt。
      */
-    auto find_blog_row(pqxx::work& txn, std::string_view file_name) -> std::optional<int>
+    auto get_blog_title(pqxx::work& txn, int id) -> std::optional<std::string>
     {
         const auto row = txn.exec(
-            "SELECT id FROM blogs WHERE file_name = $1",
-            pqxx::params{ std::string{ file_name } }
+            "SELECT title FROM blogs WHERE id = $1",
+            pqxx::params{ id }
         );
         if (row.empty())
             return std::nullopt;
-        return row[0]["id"].as<int>();
+        return row[0]["title"].as<std::string>();
     }
 
     /**
@@ -369,9 +368,6 @@ namespace
 
         if (!row["content"].is_null())
             item.content = row["content"].as<std::string>();
-
-        if (!row["file_name"].is_null())
-            item.file_name = row["file_name"].as<std::string>();
     }
 
     /**
@@ -453,16 +449,17 @@ namespace
     }
 
     /**
-     * @brief 检查博客文件名是否已被占用。
-     * @param txn       当前事务。
-     * @param file_name 博客文件名（不含 .md 后缀）。
+     * @brief 检查博客标题是否已被占用（标题同时作为存储文件名）。
+     * @param txn        当前事务。
+     * @param title      博客标题。
+     * @param exclude_id 需要排除的博客 ID（更新时排除自身）。
      * @return true 表示已占用。
      */
-    auto is_file_name_taken(pqxx::work& txn, std::string_view file_name) -> bool
+    auto is_title_taken(pqxx::work& txn, std::string_view title, int exclude_id) -> bool
     {
         const auto r = txn.exec(
-            "SELECT 1 FROM blogs WHERE file_name = $1",
-            pqxx::params{ std::string{ file_name } }
+            "SELECT 1 FROM blogs WHERE title = $1 AND id <> $2",
+            pqxx::params{ std::string{ title }, exclude_id }
         );
         return !r.empty();
     }
@@ -646,13 +643,12 @@ namespace
         }
         fm << "]\n";
         fm << "update_time: " << blog.date << "\n";
-        fm << "file_name: " << blog.file_name << "\n";
         fm << "---\n\n";
         fm << blog.content;
 
         const std::filesystem::path out_path{
             std::filesystem::path{ config::config()["FILE_PATH"] } / "blogs"
-            / (blog.file_name + ".md")
+            / (blog.title + ".md")
         };
         std::filesystem::create_directories(out_path.parent_path());
         std::ofstream ofs{ out_path, std::ios::binary };
@@ -668,14 +664,14 @@ namespace
 
     /**
      * @brief 删除博客 .md 文件。
-     * @param file_name 博客存储文件名（不含 .md 后缀）。
+     * @param title 博客标题（同时作为存储文件名）。
      * @return std::nullopt 表示成功；否则返回错误消息。
      */
-    auto delete_blog_md(std::string_view file_name) -> std::optional<std::string>
+    auto delete_blog_md(std::string_view title) -> std::optional<std::string>
     {
         std::error_code ec;
         const std::filesystem::path blogs_root{ std::filesystem::path{ config::config()["FILE_PATH"] } / "blogs" };
-        const std::filesystem::path md_path{ blogs_root / (std::string{ file_name } + ".md") };
+        const std::filesystem::path md_path{ blogs_root / (std::string{ title } + ".md") };
         std::filesystem::remove(md_path, ec);
         if (ec)
         {
@@ -696,27 +692,6 @@ namespace doc
         if (is_valid_date(update_time))
             return update_time;
         return "";
-    }
-
-    auto valid_blog_file_name(std::string_view file_name) -> std::optional<std::string>
-    {
-        if (file_name.empty())
-            return "文件名不能为空";
-
-        for (char c : file_name)
-        {
-            if (c >= 'A' && c <= 'Z')
-                continue;
-            if (c >= 'a' && c <= 'z')
-                continue;
-            if (c >= '0' && c <= '9')
-                continue;
-            if (c == '_' || c == '-')
-                continue;
-            return "文件名只可包含英文字母、数字、下划线和连字符";
-        }
-
-        return std::nullopt;
     }
 
     auto get_categories(pqxx::connection& conn) -> std::vector<Category>
@@ -797,7 +772,7 @@ namespace doc
 
         // 动态构建 SQL
         std::ostringstream sql;
-        sql << "SELECT b.id, b.title, b.description, b.file_name, "
+        sql << "SELECT b.id, b.title, b.description, "
                "TO_CHAR(b.update_time, 'YYYY-MM-DD') AS update_time "
                "FROM blogs b "
             << filter.where;
@@ -835,8 +810,6 @@ namespace doc
             item.update_time = row["update_time"].as<std::string>();
             if (!row["description"].is_null())
                 item.description = row["description"].as<std::string>();
-            if (!row["file_name"].is_null())
-                item.file_name   = row["file_name"].as<std::string>();
             result.push_back(std::move(item));
         }
 
@@ -873,28 +846,28 @@ namespace doc
         return total;
     }
 
-    auto get_blog_by_file_name(
+    auto get_blog_by_id(
         pqxx::connection& conn,
-        std::string_view  file_name)
+        int               id)
     -> std::optional<BlogItem>
     {
-        if (file_name.empty())
+        if (id <= 0)
             return std::nullopt;
 
-        spdlog::debug("正在从数据库按博客文件名获取博客：{}", file_name);
+        spdlog::debug("正在从数据库按博客 ID 获取博客：{}", id);
         pqxx::work txn{ conn };
 
         const auto row = txn.exec(
-            "SELECT b.id, b.title, b.description, b.content, b.file_name, "
+            "SELECT b.id, b.title, b.description, b.content, "
             "TO_CHAR(b.update_time, 'YYYY-MM-DD') AS update_time "
             "FROM blogs b "
-            "WHERE b.file_name = $1",
-            pqxx::params{ std::string{ file_name } }
+            "WHERE b.id = $1",
+            pqxx::params{ id }
         );
 
         if (row.empty())
         {
-            spdlog::info("博客不存在：{}", file_name);
+            spdlog::info("博客不存在：{}", id);
             return std::nullopt;
         }
 
@@ -917,42 +890,41 @@ namespace doc
     auto save_blog(
         pqxx::connection& conn,
         BlogContent&      blog)
-    -> std::optional<std::string>
+    -> std::expected<int, std::string>
     {
         // 校验元信息字段
-        if (auto err = validate_all_fields(blog.title, blog.description, blog.categories, blog.tags,blog.file_name))
-            return err;
+        if (auto err = validate_all_fields(blog.title, blog.description, blog.categories, blog.tags))
+            return std::unexpected(*err);
 
         pqxx::work txn{ conn };
 
-        // 检查博客文件名是否已被占用
-        if (is_file_name_taken(txn, blog.file_name))
-            return "博客文件名已被占用";
+        // 标题同时作为存储文件名，不能与其他博客重复
+        if (is_title_taken(txn, blog.title, 0))
+            return std::unexpected("博客标题已被占用");
 
         // 解析分类与标签：不存在的随即创建
         const auto category_ids = resolve_category_ids(txn, blog.categories);
         if (!category_ids)
-            return "创建分类失败";
+            return std::unexpected("创建分类失败");
 
         const auto tag_ids = resolve_tag_ids(txn, blog.tags);
         if (!tag_ids)
-            return "创建标签失败";
+            return std::unexpected("创建标签失败");
 
         // 插入博客数据库记录
         std::string dt{ blog.date };
 
         pqxx::result rows = txn.exec(
-            "INSERT INTO blogs (title, description, content, file_name, update_time) "
-            "VALUES ($1, $2, $3, $4, $5::date) RETURNING id",
+            "INSERT INTO blogs (title, description, content, update_time) "
+            "VALUES ($1, $2, $3, $4::date) RETURNING id",
             pqxx::params{ blog.title,
                           blog.description,
-                          blog.content,
-                          blog.file_name, dt }
+                          blog.content, dt }
         );
         if (rows.empty())
         {
             spdlog::error("博客信息插入数据库失败。");
-            return "创建博客记录失败";
+            return std::unexpected("创建博客记录失败");
         }
 
         const auto row = rows[0];
@@ -970,33 +942,31 @@ namespace doc
 
         // 生成 Frontmatter 并写入 .md
         if (auto err = write_blog_md(blog))
-            return err;
+            return std::unexpected(*err);
 
-        return std::nullopt;
+        return blog_id;
     }
 
     auto delete_blog(
         pqxx::connection& conn,
-        std::string_view  file_name)
+        int               id)
     -> std::optional<std::string>
     {
-        if (file_name.empty())
-            return "缺少 file_name 参数";
+        if (id <= 0)
+            return "缺少 id 参数";
 
         pqxx::work txn{ conn };
 
         // 查找博客记录
-        auto blog = find_blog_row(txn, file_name);
-        if (!blog)
+        const auto title = get_blog_title(txn, id);
+        if (!title)
             return "博客不存在";
 
-        const int blog_id = *blog;
-
         // 记录该博客的分类和标签，用于删除后重新计数
-        const auto category_ids = get_blog_category_ids(txn, blog_id);
-        const auto tag_ids      = get_blog_tag_ids(txn, blog_id);
+        const auto category_ids = get_blog_category_ids(txn, id);
+        const auto tag_ids      = get_blog_tag_ids(txn, id);
         // 删除博客记录（CASCADE 自动清理 blog_categories_relations / blog_tag_relations 关联）
-        txn.exec("DELETE FROM blogs WHERE id = $1", pqxx::params{ blog_id });
+        txn.exec("DELETE FROM blogs WHERE id = $1", pqxx::params{ id });
         // 递减该博客涉及的 (分类, 标签) 关联计数，并重新计算各自计数
         remove_category_tag_counts(txn, category_ids, tag_ids);
         refresh_category_tag_counts(txn, category_ids, tag_ids);
@@ -1004,7 +974,7 @@ namespace doc
         txn.commit();
 
         // 删除服务器上的 .md 文件
-        if (auto err = delete_blog_md(file_name))
+        if (auto err = delete_blog_md(*title))
             return err;
 
         return std::nullopt;
@@ -1013,28 +983,25 @@ namespace doc
     auto update_blog(
         pqxx::connection& conn,
         BlogContent&      blog,
-        std::string_view  old_file_name)
+        int               id)
     -> std::optional<std::string>
     {
         // 校验元信息字段
-        if (auto err = validate_all_fields(blog.title, blog.description, blog.categories, blog.tags,
-                                           blog.file_name))
+        if (auto err = validate_all_fields(blog.title, blog.description, blog.categories, blog.tags))
             return err;
-
-        const bool name_changed = (old_file_name != blog.file_name);
 
         pqxx::work txn{ conn };
 
-        // 查找旧博客记录（blog_opt 为可选的博客 ID，避免与参数 blog 同名）
-        auto blog_opt = find_blog_row(txn, old_file_name);
-        if (!blog_opt)
-            return "旧博客不存在";
+        // 取原标题：用于判断是否需要重命名 .md 文件
+        const auto old_title = get_blog_title(txn, id);
+        if (!old_title)
+            return "博客不存在";
 
-        const int blog_id = *blog_opt;
+        const bool title_changed = (*old_title != blog.title);
 
         // 更新前记录旧的分类 / 标签，用于递减计数
-        const auto old_category_ids = get_blog_category_ids(txn, blog_id);
-        const auto old_tag_ids      = get_blog_tag_ids(txn, blog_id);
+        const auto old_category_ids = get_blog_category_ids(txn, id);
+        const auto old_tag_ids      = get_blog_tag_ids(txn, id);
 
         // 解析新分类与新标签：不存在的随即创建
         const auto new_category_ids = resolve_category_ids(txn, blog.categories);
@@ -1051,29 +1018,28 @@ namespace doc
             return "创建标签失败";
         }
 
-        // 博客文件名变更时检查新文件名是否已被占用
-        if (name_changed && is_file_name_taken(txn, blog.file_name))
+        // 标题变更时检查新标题是否已被占用（标题同时作为存储文件名）
+        if (title_changed && is_title_taken(txn, blog.title, id))
         {
-            spdlog::error("更新博客失败：新存储文件名 {} 已被占用。", blog.file_name);
-            return "新博客文件名已被其他博客占用";
+            spdlog::error("更新博客失败：新标题 {} 已被占用。", blog.title);
+            return "博客标题已被其他博客占用";
         }
 
         // 更新博客数据库记录
         std::string dt{ blog.date };
         txn.exec(
             "UPDATE blogs SET title = $1, description = $2, content = $3, "
-            "update_time = $4::date, file_name = $5 WHERE id = $6",
+            "update_time = $4::date WHERE id = $5",
             pqxx::params{ blog.title, blog.description,
-                          blog.content, dt,
-                          blog.file_name, blog_id });
+                          blog.content, dt, id });
 
         // 重建博客-分类关联（先删后插）
-        txn.exec("DELETE FROM blog_categories_relations WHERE blog_id = $1", pqxx::params{ blog_id });
-        link_blog_categories(txn, blog_id, *new_category_ids);
+        txn.exec("DELETE FROM blog_categories_relations WHERE blog_id = $1", pqxx::params{ id });
+        link_blog_categories(txn, id, *new_category_ids);
 
         // 重建博客-标签关联（先删后插）
-        txn.exec("DELETE FROM blog_tag_relations WHERE blog_id = $1", pqxx::params{ blog_id });
-        link_blog_tags(txn, blog_id, *new_tag_ids);
+        txn.exec("DELETE FROM blog_tag_relations WHERE blog_id = $1", pqxx::params{ id });
+        link_blog_tags(txn, id, *new_tag_ids);
 
         // 撤下旧组合的计数，再为新组合建立关联并累加计数
         // 分类 / 标签本身不删除：无博客使用时保留在库中，只是不再出现在筛选器里
@@ -1091,10 +1057,10 @@ namespace doc
 
         txn.commit();
 
-        // 如果博客文件名变更，删除旧 .md 文件
-        if (name_changed)
+        // 如果标题变更，删除旧 .md 文件
+        if (title_changed)
         {
-            if (auto err = delete_blog_md(old_file_name); err)
+            if (auto err = delete_blog_md(*old_title); err)
                 return err;
         }
 

@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -43,7 +44,6 @@ namespace doc
         std::string                title;
         std::optional<std::string> description;
         std::optional<std::string> content;
-        std::optional<std::string> file_name;
         std::string                update_time;
         std::vector<std::string>   categories;
         std::vector<std::string>   tags;
@@ -68,13 +68,12 @@ namespace doc
      */
     struct BlogContent
     {
-        std::string              title;       ///< 标题
+        std::string              title;       ///< 标题（同时作为存储文件名）
         std::string              description; ///< 描述
         std::vector<std::string> categories;  ///< 分类列表
         std::vector<std::string> tags;        ///< 标签列表
         std::string              content;     ///< 博客正文（Markdown）
         std::string              date;        ///< 更新日期（YYYY-MM-DD）
-        std::string              file_name;   ///< 存储文件名（不含 .md 后缀）
     };
 
     /**
@@ -84,13 +83,6 @@ namespace doc
      */
     [[nodiscard]] auto valid_blog_date(const std::string& update_time) -> std::string;
 
-    /**
-     * @brief 校验博客存储文件名是否合法。
-     * @details 只允许英文字母、数字、下划线与连字符，且不能为空。
-     * @param file_name 存储文件名（不含 .md 后缀）。
-     * @return 合法返回 std::nullopt，否则返回错误消息字符串。
-     */
-    [[nodiscard]] auto valid_blog_file_name(std::string_view file_name) -> std::optional<std::string>;
 
     /**
      * @brief 查询分类列表。
@@ -139,15 +131,15 @@ namespace doc
     -> int;
 
     /**
-     * @brief 根据博客文件名查询单篇博客。
-     * @param conn      数据库连接。
-     * @param file_name 博客文件名（不含 .md 后缀）。
+     * @brief 根据博客 ID 查询单篇博客。
+     * @param conn 数据库连接。
+     * @param id   博客 ID。
      * @return 成功返回 BlogItem，
      *         失败返回 std::nullopt。
      */
-    [[nodiscard]] auto get_blog_by_file_name(
+    [[nodiscard]] auto get_blog_by_id(
         pqxx::connection& conn,
-        std::string_view  file_name)
+        int               id)
      -> std::optional<BlogItem>;
 
     /**
@@ -156,13 +148,13 @@ namespace doc
      *          CASCADE 自动清理 blog_categories_relations / blog_tag_relations 关联，
      *          递减 category_tag_relations 中该博客涉及的 (分类, 标签) 组合计数及各自计数。
      *          删除服务器上的 .md 文件。
-     * @param conn      数据库连接。
-     * @param file_name 博客存储文件名（不含 .md 后缀）。
+     * @param conn 数据库连接。
+     * @param id   博客 ID。
      * @return 错误消息字符串（std::nullopt 表示成功）。
      */
     [[nodiscard]] auto delete_blog(
         pqxx::connection& conn,
-        std::string_view  file_name)
+        int               id)
     -> std::optional<std::string>;
 
     /**
@@ -170,27 +162,27 @@ namespace doc
      * @details 保存博客信息至数据库，并附带元信息保存文件至磁盘。
      *          保存后为该博客的每个 (分类, 标签) 组合及各自累加计数。
      * @param conn 数据库连接。
-     * @param blog 博客内容与元信息（含存储文件名）。
-     * @return 错误消息字符串（std::nullopt 表示成功）。
+     * @param blog 博客内容与元信息。
+     * @return 成功返回新博客 ID；否则返回错误消息。
      */
     [[nodiscard]] auto save_blog(
         pqxx::connection& conn,
         BlogContent&      blog)
-    -> std::optional<std::string>;
+    -> std::expected<int, std::string>;
 
     /**
      * @brief 更新已有博客及关联元数据，同时覆盖 .md 文件。
      * @details 更新分类 / 标签各自计数及对应的组合计数。
-     *          若存储文件名发生变化，会删除旧 md 并写入新文件。
-     * @param conn          数据库连接。
-     * @param blog          博客内容与元信息（含新的存储文件名）。
-     * @param old_file_name 查找旧博客记录用的原存储文件名。
+     *          若标题发生变化，会删除旧 md 并写入新文件。
+     * @param conn 数据库连接。
+     * @param blog 博客内容与元信息。
+     * @param id   博客 ID。
      * @return 错误消息字符串（std::nullopt 表示成功）。
      */
     [[nodiscard]] auto update_blog(
         pqxx::connection& conn,
         BlogContent&      blog,
-        std::string_view  old_file_name)
+        int               id)
     -> std::optional<std::string>;
 
 } // namespace doc

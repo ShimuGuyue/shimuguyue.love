@@ -331,9 +331,6 @@ namespace http
                     item["update_time"] = b.update_time;
                     item["categories"]  = b.categories;
                     item["tags"]        = b.tags;
-                    item["file_name"]   = b.file_name.has_value()
-                                        ? nlohmann::json(*b.file_name)
-                                        : nlohmann::json(nullptr);
                     items.push_back(std::move(item));
                 }
 
@@ -361,22 +358,22 @@ namespace http
 
         nlohmann::json json;
 
-        if (!req.has_param("file_name"))
+        const int blog_id = uint_param(req, "id", 0);
+        if (blog_id <= 0)
         {
-            spdlog::debug("{}失败：缺少 file_name 参数。", ACTION);
+            spdlog::debug("{}失败：缺少或无效的 id 参数。", ACTION);
 
             res.status = 400;
 
-            json["error"] = "缺少 file_name 参数";
+            json["error"] = "缺少或无效的 id 参数";
             res.set_content(json.dump(), "application/json");
             return;
         }
 
-        const auto file_name = req.get_param_value("file_name");
-        const auto key = cache::cache_key("/api/blog", { { "file_name", file_name } });
+        const auto key = cache::cache_key("/api/blog", { { "id", std::to_string(blog_id) } });
         if (const auto cached = cache::get(key); cached.has_value())
         {
-            spdlog::debug("博客详情从缓存获取成功：{}。", file_name);
+            spdlog::debug("博客详情从缓存获取成功：{}。", blog_id);
 
             res.set_header("Access-Control-Allow-Origin", allowed);
             res.set_header("Content-Type", "application/json");
@@ -390,10 +387,10 @@ namespace http
                 res.set_header("Access-Control-Allow-Origin", allowed);
                 res.set_header("Content-Type", "application/json");
 
-                auto blog = doc::get_blog_by_file_name(conn, file_name);
+                auto blog = doc::get_blog_by_id(conn, blog_id);
                 if (!blog)
                 {
-                    spdlog::debug("{}失败：{} 不存在。", ACTION, file_name);
+                    spdlog::debug("{}失败：{} 不存在。", ACTION, blog_id);
 
                     res.status = 404;
 
@@ -408,16 +405,15 @@ namespace http
                 json["content"]     = blog->content;
                 json["update_time"] = blog->update_time;
                 json["categories"]  = blog->categories;
-                json["file_name"]   = blog->file_name;
                 json["tags"]        = blog->tags;
 
-                spdlog::debug("{}成功：{}。", ACTION, file_name);
+                spdlog::debug("{}成功：{}。", ACTION, blog_id);
 
                 res.set_content(json.dump(), "application/json");
 
                 cache::set(key, res.body, std::stoll(config::config()["CACHE_TTL_BLOG"]));
 
-                spdlog::info("博客详情已写入缓存：{}。", file_name);
+                spdlog::info("博客详情已写入缓存：{}。", blog_id);
             }
         );
     }
