@@ -28,7 +28,7 @@ namespace http
         const std::string&      allowed)
     {
         constexpr std::string_view ACTION = "密钥登录";
-        spdlog::info("收到 {} 请求（ip={}）。", ACTION, req.remote_addr);
+        spdlog::info("收到 {} 请求。", ACTION);
 
         nlohmann::json json;
 
@@ -55,7 +55,7 @@ namespace http
                 const auto& ip = req.remote_addr;
                 if (auth::is_rate_limited(ip))
                 {
-                    spdlog::info("{}失败：IP {} 已被限流。", ACTION, ip);
+                    spdlog::info("{}失败：登录尝试过于频繁。", ACTION);
 
                     res.status = 429;
 
@@ -72,7 +72,7 @@ namespace http
                 {
                     auth::record_failure(ip);
 
-                    spdlog::info("{}失败（ip={}）：{}", ACTION, ip, result.error());
+                    spdlog::info("{}失败：{}", ACTION, result.error());
 
                     res.status = 401;
 
@@ -84,7 +84,7 @@ namespace http
                 // 登录成功清除 IP 限制
                 auth::clear(ip);
 
-                spdlog::info("{}成功（ip={}, user_id={}）。", ACTION, ip, result->id);
+                spdlog::info("{}成功（user_id={}）。", ACTION, result->id);
 
                 json["id"]         = result->id;
                 json["username"]   = result->username.has_value()
@@ -104,7 +104,7 @@ namespace http
         const std::string&      allowed)
     {
         constexpr std::string_view ACTION = "密码登录";
-        spdlog::info("收到 {} 请求（ip={}）。", ACTION, req.remote_addr);
+        spdlog::info("收到 {} 请求。", ACTION);
 
         nlohmann::json json;
 
@@ -131,7 +131,7 @@ namespace http
                 const auto& ip = req.remote_addr;
                 if (auth::is_rate_limited(ip))
                 {
-                    spdlog::info("{}失败：IP {} 已被限流。", ACTION, req.remote_addr);
+                    spdlog::info("{}失败：登录尝试过于频繁。", ACTION);
 
                     res.status = 429;
 
@@ -149,7 +149,7 @@ namespace http
                 {
                     auth::record_failure(ip);
 
-                    spdlog::info("{}失败（ip={}）：{}", ACTION, ip, result.error());
+                    spdlog::info("{}失败：{}", ACTION, result.error());
 
                     res.status = 401;
 
@@ -161,7 +161,7 @@ namespace http
                 // 登录成功清除 IP 限制
                 auth::clear(ip);
 
-                spdlog::info("{}成功（ip={}, user_id={}）。", ACTION, ip, result->id);
+                spdlog::info("{}成功（user_id={}）。", ACTION, result->id);
 
                 json["id"]         = result->id;
                 json["username"]   = result->username.has_value()

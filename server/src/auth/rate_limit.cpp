@@ -51,7 +51,7 @@ static std::mutex g_attempts_mutex;                                             
         std::lock_guard lock{ g_attempts_mutex };
 
         g_attempts[ip].push_back(std::chrono::steady_clock::now());
-        spdlog::debug("IP {} 记录一次登录失败（当前失败次数：{}）", ip, g_attempts[ip].size());
+        spdlog::debug("记录一次登录失败（当前失败次数：{}）", g_attempts[ip].size());
     }
 
     /**
@@ -62,7 +62,7 @@ static std::mutex g_attempts_mutex;                                             
         std::lock_guard lock{ g_attempts_mutex };
 
         g_attempts.erase(ip);
-        spdlog::debug("IP {} 的限流记录已清除。", ip);
+        spdlog::debug("限流记录已清除。");
     }
 
 } // namespace auth
