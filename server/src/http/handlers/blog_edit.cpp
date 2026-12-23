@@ -609,7 +609,7 @@ namespace http
                 }
 
                 const auto blogs_root = std::filesystem::path{ config::config()["FILE_PATH"] } / "blogs";
-                const auto md_path = blogs_root / (blog->title + ".md");
+                const auto md_path = blogs_root / doc::blog_md_file_name(blog->title);
 
                 // 文件存在及权限检查
                 std::error_code ec;

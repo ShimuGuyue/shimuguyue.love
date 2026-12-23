@@ -83,6 +83,15 @@ namespace doc
      */
     [[nodiscard]] auto valid_blog_date(const std::string& update_time) -> std::string;
 
+    /**
+     * @brief 由博客标题生成存储文件名（含 .md 后缀）。
+     * @details 普通标题直接作为文件名；仅对不能安全用于文件名的字符
+     *          （`%`、路径分隔符与控制字符）做百分号转义，保证不同标题映射到不同文件名。
+     * @param title 博客标题。
+     * @return 存储文件名。
+     */
+    [[nodiscard]] auto blog_md_file_name(std::string_view title) -> std::string;
+
 
     /**
      * @brief 查询分类列表。

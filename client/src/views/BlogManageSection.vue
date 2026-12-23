@@ -175,26 +175,6 @@ async function saveChanges() {
     return
   }
 
-  const META_RE = /[<>"'\\|*?\/ .!@#$%^&()+=[]{};:'"`,.<>?~\-]/
-  for (const draft of drafts.value) {
-    if (META_RE.test(draft.title)) {
-      window.alert('标题 含有特殊字符')
-      return
-    }
-    for (const category of listToArray(draft.categories)) {
-      if (META_RE.test(category)) {
-        window.alert('分类 含有特殊字符')
-        return
-      }
-    }
-    for (const tag of listToArray(draft.tags)) {
-      if (META_RE.test(tag)) {
-        window.alert('标签 含有特殊字符')
-        return
-      }
-    }
-  }
-
   // 标题同时作为存储文件名，保存前先校验标题不重复，避免“先改第一个、其余报错”
   const titleSeen = new Set<string>()
   for (const draft of drafts.value) {

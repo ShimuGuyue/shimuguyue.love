@@ -125,53 +125,91 @@ namespace
     }
 
     /**
-     * @brief 校验单个字段值是否包含禁止的特殊字符。
-     *        用于博客元数据字段的安全校验。
-     * @param field_name 字段名称（仅用于构造错误消息）。
-     * @param value      要校验的字段值。
-     * @return std::nullopt 表示成功；否则返回错误消息。
+     * @brief 将博客标题编码为可安全用作文件名的字干。
+     * @details 保留普通字节，仅对 `%`、`/`、`\` 与控制字符做百分号编码。
+     * @param title 博客标题。
+     * @return 编码后的文件名字干。
      */
-    static auto validate_field(std::string_view field_name, std::string_view value) -> std::optional<std::string>
+    auto encode_file_stem(std::string_view title) -> std::string
     {
-        // 禁止：HTML 实体字符、路径分隔符、空格、点号、常见标点
-        constexpr std::string_view BAD = "<>&\"'\\|*?/ .!@#$%^&*()+=[]{};:'\",.<>?/`~";
-        if (value.find_first_of(BAD) != std::string::npos)
-            return std::string{ field_name } + " 含有特殊字符";
-        return std::nullopt;
+        constexpr char HEX[] = "0123456789ABCDEF";
+        std::string out;
+        out.reserve(title.size());
+        for (const unsigned char c : title)
+        {
+            if (c < 0x20 || c == 0x7F || c == '%' || c == '/' || c == '\\')
+            {
+                out.push_back('%');
+                out.push_back(HEX[c >> 4]);
+                out.push_back(HEX[c & 0x0F]);
+            }
+            else
+            {
+                out.push_back(static_cast<char>(c));
+            }
+        }
+        return out;
     }
 
     /**
-     * @brief 批量校验所有博客元信息字段。
-     * @param title          博客标题
-     * @param description    博客描述
-     * @param category_names 分类名称列表
-     * @param tag_names      标签名称列表
-     * @return 校验成功 返回 std::nullopt，否则返回第一个失败字段的错误消息。
+     * @brief 将字符串写成 YAML 双引号标量。
+     * @param value 待写入的字符串。
+     * @return 带双引号并完成转义的 YAML 标量。
      */
-    static auto validate_all_fields(
-        std::string_view                title,
-        std::string_view                description,
-        const std::vector<std::string>& category_names,
-        const std::vector<std::string>& tag_names)
-    -> std::optional<std::string>
+    auto yaml_quote(std::string_view value) -> std::string
     {
-        if (auto err = validate_field("标题", title))
-            return err;
-        // 标题同时作为 .md 文件名，需保证文件名长度不超过文件系统的 255 字节上限
-        if (title.size() > 252)
+        constexpr char HEX[] = "0123456789ABCDEF";
+        std::string out;
+        out.reserve(value.size() + 2);
+        out.push_back('"');
+        for (const unsigned char c : value)
+        {
+            switch (c)
+            {
+            case '\\':
+                out += "\\\\";
+                break;
+            case '"':
+                out += "\\\"";
+                break;
+            case '\n':
+                out += "\\n";
+                break;
+            case '\r':
+                out += "\\r";
+                break;
+            case '\t':
+                out += "\\t";
+                break;
+            default:
+                if (c < 0x20 || c == 0x7F)
+                {
+                    out += "\\x";
+                    out.push_back(HEX[c >> 4]);
+                    out.push_back(HEX[c & 0x0F]);
+                }
+                else
+                {
+                    out.push_back(static_cast<char>(c));
+                }
+            }
+        }
+        out.push_back('"');
+        return out;
+    }
+
+    /**
+     * @brief 校验博客标题能否作为 .md 文件名。
+     * @param title 博客标题。
+     * @return std::nullopt 表示成功；否则返回错误消息。
+     */
+    static auto validate_title(std::string_view title) -> std::optional<std::string>
+    {
+        if (title.empty())
+            return "标题不能为空";
+        // 编码后的文件名加上 .md 后缀不得超过文件系统的 255 字节上限
+        if (encode_file_stem(title).size() + 3 > 255)
             return "标题过长（作为文件名最多 252 字节）";
-        if (auto err = validate_field("描述", description))
-            return err;
-        for (const auto& category : category_names)
-        {
-            if (auto err = validate_field("分类", category))
-                return err;
-        }
-        for (const auto& tag : tag_names)
-        {
-            if (auto err = validate_field("标签", tag))
-                return err;
-        }
         return std::nullopt;
     }
 
@@ -624,14 +662,14 @@ namespace
     {
         std::ostringstream fm;
         fm << "---\n";
-        fm << "title: " << blog.title << "\n";
-        fm << "description: " << blog.description << "\n";
+        fm << "title: " << yaml_quote(blog.title) << "\n";
+        fm << "description: " << yaml_quote(blog.description) << "\n";
         fm << "categories: [";
         for (std::size_t i{ 0 }; i < blog.categories.size(); ++i)
         {
             if (i > 0)
                 fm << ", ";
-            fm << blog.categories[i];
+            fm << yaml_quote(blog.categories[i]);
         }
         fm << "]\n";
         fm << "tags: [";
@@ -639,16 +677,16 @@ namespace
         {
             if (i > 0)
                 fm << ", ";
-            fm << blog.tags[i];
+            fm << yaml_quote(blog.tags[i]);
         }
         fm << "]\n";
-        fm << "update_time: " << blog.date << "\n";
+        fm << "update_time: " << yaml_quote(blog.date) << "\n";
         fm << "---\n\n";
         fm << blog.content;
 
         const std::filesystem::path out_path{
             std::filesystem::path{ config::config()["FILE_PATH"] } / "blogs"
-            / (blog.title + ".md")
+            / doc::blog_md_file_name(blog.title)
         };
         std::filesystem::create_directories(out_path.parent_path());
         std::ofstream ofs{ out_path, std::ios::binary };
@@ -671,7 +709,7 @@ namespace
     {
         std::error_code ec;
         const std::filesystem::path blogs_root{ std::filesystem::path{ config::config()["FILE_PATH"] } / "blogs" };
-        const std::filesystem::path md_path{ blogs_root / (std::string{ title } + ".md") };
+        const std::filesystem::path md_path{ blogs_root / doc::blog_md_file_name(title) };
         std::filesystem::remove(md_path, ec);
         if (ec)
         {
@@ -692,6 +730,11 @@ namespace doc
         if (is_valid_date(update_time))
             return update_time;
         return "";
+    }
+
+    auto blog_md_file_name(std::string_view title) -> std::string
+    {
+        return encode_file_stem(title) + ".md";
     }
 
     auto get_categories(pqxx::connection& conn) -> std::vector<Category>
@@ -892,8 +935,8 @@ namespace doc
         BlogContent&      blog)
     -> std::expected<int, std::string>
     {
-        // 校验元信息字段
-        if (auto err = validate_all_fields(blog.title, blog.description, blog.categories, blog.tags))
+        // 校验标题能否作为存储文件名
+        if (auto err = validate_title(blog.title))
             return std::unexpected(*err);
 
         pqxx::work txn{ conn };
@@ -986,8 +1029,8 @@ namespace doc
         int               id)
     -> std::optional<std::string>
     {
-        // 校验元信息字段
-        if (auto err = validate_all_fields(blog.title, blog.description, blog.categories, blog.tags))
+        // 校验标题能否作为存储文件名
+        if (auto err = validate_title(blog.title))
             return err;
 
         pqxx::work txn{ conn };

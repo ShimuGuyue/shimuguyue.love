@@ -197,31 +197,6 @@ async function saveBlog() {
     return
   }
 
-  // 元信息特殊字符校验：禁止空格、标点、路径分隔符等
-  const META_RE = /[<>"'\\|*?\/ .!@#$%^&()+=[]{};:'"`,.<>?~\-]/
-
-  if (META_RE.test(title.value)) {
-    alert('标题 含有特殊字符');
-    return;
-  }
-  if (META_RE.test(description.value)) {
-    alert('描述 含有特殊字符');
-    return;
-  }
-  if (!categoryList.every(category => {
-    if (META_RE.test(category)) {
-      alert(`分类 含有特殊字符`);
-      return false;
-    }
-    return true;
-  })) return;
-  if (!tagList.every(tag => {
-    if (META_RE.test(tag)) {
-      alert(`标签 含有特殊字符`);
-      return false;
-    }
-    return true;
-  })) return;
   const isEdit = isEditing.value && editId.value != null
   // 编辑模式：正文未修改时保留原更新时间，修改后更新为今天；新建时使用当前显示值
   const dateToSend = isEdit && content.value === originalContent.value
