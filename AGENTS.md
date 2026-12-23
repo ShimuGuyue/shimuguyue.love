@@ -18,7 +18,7 @@ npm run preview      # 预览生产构建
 
 ### 服务端（`server/`）
 
-依赖 vcpkg（`libpqxx`、`libsodium`、`httplib`、`nlohmann-json`、`yaml-cpp`、`spdlog`、`redis-plus-plus`），需先设 `VCPKG_ROOT`。
+依赖由 vcpkg 清单模式管理（`server/vcpkg.json`，含 `libpqxx`、`libsodium`、`httplib`、`nlohmann-json`、`yaml-cpp`、`spdlog`、`redis-plus-plus`），CMake 配置时自动安装，需先设 `VCPKG_ROOT`。
 
 ```bash
 cd server/
