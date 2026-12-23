@@ -1,9 +1,11 @@
 /**
  * @file main.cpp
+ * @brief 服务端入口。
  */
 
 #include <csignal>
 #include <iostream>
+
 #include <spdlog/spdlog.h>
 
 #include "cache/cache.h"
