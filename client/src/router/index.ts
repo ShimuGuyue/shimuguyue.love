@@ -62,7 +62,7 @@ const router = createRouter({
     },
     { path: '/blog-edit/new', name: 'blog-edit-new', component: () => import('@/views/BlogEdit.vue') },
     { path: '/blog-edit/:id', name: 'blog-edit', component: () => import('@/views/BlogEdit.vue') },
-    { path: '/blogs/:id', name: 'blog-detail', component: () => import('@/views/BlogDetail.vue') },
+    { path: '/blogs/:title', name: 'blog-detail', component: () => import('@/views/BlogDetail.vue') },
   ],
 })
 

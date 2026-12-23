@@ -353,7 +353,7 @@ async function saveChanges() {
               <td class="blogs-table__content">
                 <div v-if="row.blog" class="blogs-table__content-view">
                   <RouterLink
-                    :to="{ name: 'blog-detail', params: { id: row.blog.id } }"
+                    :to="{ name: 'blog-detail', params: { title: row.blog.title } }"
                     target="_blank"
                     rel="noopener"
                     class="manage-btn manage-btn--primary blogs-table__link"

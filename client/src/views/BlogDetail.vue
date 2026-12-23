@@ -149,8 +149,17 @@ let scrollHandler: (() => void) | null = null
 
 onMounted(async () => {
   try {
-    const id = route.params.id as string
-    const resp = await fetch('/api/blog?id=' + encodeURIComponent(id))
+    const title = route.params.title as string
+
+    // 标题只用于 URL 展示：先从前端已有的博客列表中把标题映射为 id，再按 id 获取详情
+    const listResp = await fetch('/api/blogs')
+    if (!listResp.ok) throw new Error(`HTTP ${listResp.status}`)
+    const list = await listResp.json() as { id: number; title: string }[]
+    if (!Array.isArray(list)) throw new Error('博客列表格式异常')
+    const summary = list.find(item => item.title === title)
+    if (!summary) throw new Error('博客不存在')
+
+    const resp = await fetch('/api/blog?id=' + summary.id)
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
     blog.value = await resp.json()
   } catch (e) {
@@ -208,8 +217,8 @@ onUnmounted(() => {
 
 /// 跳转到编辑页面
 function editBlog() {
-  const id = route.params.id as string
-  router.push({ name: 'blog-edit', params: { id } })
+  if (!blog.value) return
+  router.push({ name: 'blog-edit', params: { id: blog.value.id } })
 }
 
 /// 删除当前博客
@@ -219,14 +228,15 @@ async function deleteBlog() {
     return
   }
   if (!window.confirm('确定要删除这篇博客吗？此操作不可撤销。')) return
-  const id = route.params.id as string
+  if (!blog.value) return
+  const id = blog.value.id
   const resp = await fetch('/api/blog/delete', {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${auth.token}`,
     },
-    body: JSON.stringify({ id: Number(id) }),
+    body: JSON.stringify({ id }),
   })
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({ error: '删除失败' }))
@@ -242,9 +252,10 @@ async function downloadBlog() {
     alert('操作失败：该操作需要 blog:download 权限')
     return
   }
-  const id = route.params.id as string
+  if (!blog.value) return
+  const id = blog.value.id
   try {
-    const resp = await fetch('/api/blog/download?id=' + encodeURIComponent(id), {
+    const resp = await fetch('/api/blog/download?id=' + id, {
       headers: { 'Authorization': `Bearer ${auth.token}` },
     })
     if (!resp.ok) {

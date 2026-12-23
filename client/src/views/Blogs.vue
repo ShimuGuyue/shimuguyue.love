@@ -433,7 +433,7 @@ onMounted(async () => {
         v-for="blog in blogs"
         :key="blog.id"
         class="blog-card"
-        :to="`/blogs/${blog.id}`"
+        :to="{ name: 'blog-detail', params: { title: blog.title } }"
       >
         <h3 class="blog-card__title">{{ blog.title }}</h3>
         <p class="blog-card__desc">{{ blog.description }}</p>

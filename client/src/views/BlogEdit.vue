@@ -233,9 +233,8 @@ async function saveBlog() {
     return
   }
   savedSuccessfully.value = true
-  const savedId = saved.id ?? (isEdit ? Number(editId.value) : null)
-  if (window.confirm('保存成功！是否立即跳转到博客页面？') && savedId != null) {
-    router.push({ name: 'blog-detail', params: { id: String(savedId) } })
+  if (window.confirm('保存成功！是否立即跳转到博客页面？')) {
+    router.push({ name: 'blog-detail', params: { title: title.value } })
   }
 }
 </script>
