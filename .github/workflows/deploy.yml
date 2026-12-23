@@ -39,13 +39,15 @@ jobs:
           port: ${{ secrets.DEPLOY_PORT }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          command_timeout: 5m
-          envs: DEPLOY_PATH
+          command_timeout: 15m
+          envs: DEPLOY_PATH,VCPKG_ROOT
           script: |
             cd "$DEPLOY_PATH"
+            git pull
             bash tools/rebuild.sh
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          VCPKG_ROOT: ${{ vars.VCPKG_ROOT }}
 
       - name: 部署健康检查
         run: curl -sf --max-time 5 "$DEPLOY_HEALTH_URL"
