@@ -14,7 +14,6 @@
 #include <spdlog/spdlog.h>
 
 #include "auth/login.h"
-#include "auth/rate_limit.h"
 #include "auth/session.h"
 #include "crypto/argon2id.h"
 #include "db/connection_pool.h"
@@ -51,27 +50,12 @@ namespace http
                     return;
                 }
 
-                // 登录频率限制检查
-                const auto& ip = req.remote_addr;
-                if (auth::is_rate_limited(ip))
-                {
-                    spdlog::info("{}失败：登录尝试过于频繁。", ACTION);
-
-                    res.status = 429;
-
-                    json["error"] = "登录尝试过于频繁，请稍后再试";
-                    res.set_content(json.dump(), "application/json");
-                    return;
-                }
-
                 // 调用登录逻辑
                 const auto key = body.value("key", "");
                 auto result = auth::login_by_key(conn, key);
 
                 if (!result)
                 {
-                    auth::record_failure(ip);
-
                     spdlog::info("{}失败：{}", ACTION, result.error());
 
                     res.status = 401;
@@ -80,9 +64,6 @@ namespace http
                     res.set_content(json.dump(), "application/json");
                     return;
                 }
-
-                // 登录成功清除 IP 限制
-                auth::clear(ip);
 
                 spdlog::info("{}成功（user_id={}）。", ACTION, result->id);
 
@@ -127,19 +108,6 @@ namespace http
                     return;
                 }
 
-                // 登录频率限制检查
-                const auto& ip = req.remote_addr;
-                if (auth::is_rate_limited(ip))
-                {
-                    spdlog::info("{}失败：登录尝试过于频繁。", ACTION);
-
-                    res.status = 429;
-
-                    json["error"] = "登录尝试过于频繁，请稍后再试";
-                    res.set_content(json.dump(), "application/json");
-                    return;
-                }
-
                 // 调用登录逻辑
                 const auto username = body.value("username", "");
                 const auto password = body.value("password", "");
@@ -147,8 +115,6 @@ namespace http
 
                 if (!result)
                 {
-                    auth::record_failure(ip);
-
                     spdlog::info("{}失败：{}", ACTION, result.error());
 
                     res.status = 401;
@@ -157,9 +123,6 @@ namespace http
                     res.set_content(json.dump(), "application/json");
                     return;
                 }
-
-                // 登录成功清除 IP 限制
-                auth::clear(ip);
 
                 spdlog::info("{}成功（user_id={}）。", ACTION, result->id);
 

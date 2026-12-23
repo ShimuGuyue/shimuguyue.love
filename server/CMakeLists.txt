@@ -18,7 +18,7 @@ find_package(redis++           CONFIG REQUIRED)
 
 # 源文件
 add_executable(${PROJECT_NAME}
-    main.cpp
+    src/main.cpp
     src/cache/cache.cpp
     src/db/connection.cpp
     src/db/connection_pool.cpp
@@ -38,7 +38,6 @@ add_executable(${PROJECT_NAME}
     src/http/handlers/blog.cpp
     src/http/handlers/blog_edit.cpp
     src/http/handlers/image.cpp
-    src/auth/rate_limit.cpp
     src/md/markdown_parser.cpp
     src/config/cache.cpp
     src/config/config.cpp
