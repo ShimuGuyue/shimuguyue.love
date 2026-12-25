@@ -5,7 +5,7 @@
 
 #include "config/env.h"
 
-#include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
@@ -15,6 +15,7 @@
 #include <system_error>
 #include <unordered_map>
 
+#include <sodium.h>
 #include <spdlog/spdlog.h>
 
 #include "config/config.h"
@@ -90,6 +91,32 @@ void check_positive_integer(std::string_view value, std::string_view key)
 }
 
 /**
+ * @brief 将 hex 字符转换为半字节值。
+ * @param c hex 字符。
+ * @return 半字节值；无效字符时打印错误并终止程序。
+ */
+auto hex_char_to_nibble(char c) -> int
+{
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
+    spdlog::error("环境变量 FIXED_SALT 必须是 32 位十六进制字符串（16 字节盐值）！");
+    std::exit(1);
+}
+
+/**
+ * @brief 校验 FIXED_SALT 环境变量。
+ * @param value FIXED_SALT 的十六进制字符串。
+ */
+void check_fixed_salt(std::string_view value)
+{
+    static_cast<void>(config::hex_to_salt(value));
+}
+
+/**
  * @brief 解析 .env 文件并写入环境变量存储。
  * @param path .env 文件路径。
  * @param env  环境变量存储。
@@ -159,23 +186,7 @@ void init_env(std::unordered_map<std::string, std::string>& values)
     check_port(values["SERVER_PORT"], "SERVER_PORT");
 
     // 校验 FIXED_SALT：16 字节盐值的 hex 编码（32 个 hex 字符）
-    const auto& fixed_salt = values["FIXED_SALT"];
-    const bool fixed_salt_valid{
-        fixed_salt.size() == 32
-        && std::all_of(
-            fixed_salt.begin(),
-            fixed_salt.end(),
-            [](unsigned char c) -> bool
-            {
-                return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-            }
-        )
-    };
-    if (!fixed_salt_valid)
-    {
-        spdlog::error("环境变量 FIXED_SALT 必须是 32 位十六进制字符串（16 字节盐值）！");
-        std::exit(1);
-    }
+    check_fixed_salt(values["FIXED_SALT"]);
 
     // DB_POOL_SIZE 必须是正整数
     check_positive_integer(values["DB_POOL_SIZE"], "DB_POOL_SIZE");
@@ -224,6 +235,24 @@ void init_env(std::unordered_map<std::string, std::string>& values)
     );
 
     spdlog::trace("conf/.env 环境变量加载完成。");
+}
+
+auto hex_to_salt(std::string_view hex) -> std::array<unsigned char, crypto_pwhash_SALTBYTES>
+{
+    std::array<unsigned char, crypto_pwhash_SALTBYTES> salt{ };
+    if (hex.size() != salt.size() * 2)
+    {
+        spdlog::error("环境变量 FIXED_SALT 必须是 32 位十六进制字符串（16 字节盐值）！");
+        std::exit(1);
+    }
+
+    for (std::size_t i{ 0 }; i < salt.size(); ++i)
+    {
+        const auto hi = hex_char_to_nibble(hex[i * 2]);
+        const auto lo = hex_char_to_nibble(hex[i * 2 + 1]);
+        salt[i] = static_cast<unsigned char>((hi << 4) | lo);
+    }
+    return salt;
 }
 
 } // namespace config
