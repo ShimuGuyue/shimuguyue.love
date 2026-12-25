@@ -74,6 +74,22 @@ void check_port(std::string_view value, std::string_view key)
 }
 
 /**
+ * @brief 校验正整数环境变量。
+ * @param value 环境变量值。
+ * @param key   环境变量名。
+ */
+void check_positive_integer(std::string_view value, std::string_view key)
+{
+    std::size_t parsed{ 0 };
+    const auto [ptr, ec] = std::from_chars(value.data(), value.data() + value.size(), parsed);
+    if (ec != std::errc{ } || ptr != value.data() + value.size() || parsed == 0)
+    {
+        spdlog::error("环境变量 {} 必须是正整数！", key);
+        std::exit(1);
+    }
+}
+
+/**
  * @brief 解析 .env 文件并写入环境变量存储。
  * @param path .env 文件路径。
  * @param env  环境变量存储。
@@ -162,43 +178,16 @@ void init_env(std::unordered_map<std::string, std::string>& values)
     }
 
     // DB_POOL_SIZE 必须是正整数
-    {
-        const auto& pool_size = values["DB_POOL_SIZE"];
-        std::size_t parsed    = 0;
-        const auto [ptr, ec]  = std::from_chars(pool_size.data(), pool_size.data() + pool_size.size(), parsed);
-        if (ec != std::errc{ } || ptr != pool_size.data() + pool_size.size() || parsed == 0)
-        {
-            spdlog::error("环境变量 DB_POOL_SIZE 必须是正整数！");
-            std::exit(1);
-        }
-    }
+    check_positive_integer(values["DB_POOL_SIZE"], "DB_POOL_SIZE");
 
     // SESSION_TTL_MINUTES 必须是正整数
-    {
-        const auto& ttl_minutes = values["SESSION_TTL_MINUTES"];
-        std::size_t parsed      = 0;
-        const auto [ptr, ec]    = std::from_chars(ttl_minutes.data(), ttl_minutes.data() + ttl_minutes.size(), parsed);
-        if (ec != std::errc{ } || ptr != ttl_minutes.data() + ttl_minutes.size() || parsed == 0)
-        {
-            spdlog::error("环境变量 SESSION_TTL_MINUTES 必须是正整数！");
-            std::exit(1);
-        }
-    }
+    check_positive_integer(values["SESSION_TTL_MINUTES"], "SESSION_TTL_MINUTES");
 
     // REDIS_PORT 必须是 1~65535 的端口号
     check_port(values["REDIS_PORT"], "REDIS_PORT");
 
     // REDIS_POOL_SIZE 必须是正整数
-    {
-        const auto& pool_size = values["REDIS_POOL_SIZE"];
-        std::size_t parsed    = 0;
-        const auto [ptr, ec]  = std::from_chars(pool_size.data(), pool_size.data() + pool_size.size(), parsed);
-        if (ec != std::errc{ } || ptr != pool_size.data() + pool_size.size() || parsed == 0)
-        {
-            spdlog::error("环境变量 REDIS_POOL_SIZE 必须是正整数！");
-            std::exit(1);
-        }
-    }
+    check_positive_integer(values["REDIS_POOL_SIZE"], "REDIS_POOL_SIZE");
 
     // 统一创建并检测 FILE_PATH 下的所有文件目录
     const auto                  root      = std::filesystem::path{ values["FILE_PATH"] };
