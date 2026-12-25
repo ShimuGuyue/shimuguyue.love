@@ -141,9 +141,9 @@ namespace config {
 
 void init_env(std::unordered_map<std::string, std::string>& values)
 {
-    // 查找并加载项目的 conf/.env 文件
-    const auto env_file = config::find_config_file(".env");
-    load_env_file(env_file, values);
+    spdlog::trace("正在加载 conf/.env 环境变量...");
+
+    load_env_file(config::find_config_file(".env"), values);
 
     // 校验必需的环境变量
     for (const auto& key : REQUIRED_KEYS)
@@ -190,7 +190,7 @@ void init_env(std::unordered_map<std::string, std::string>& values)
     check_positive_integer(values["REDIS_POOL_SIZE"], "REDIS_POOL_SIZE");
 
     // 统一创建并检测 FILE_PATH 下的所有文件目录
-    const auto                  root      = std::filesystem::path{ values["FILE_PATH"] };
+    const auto root = std::filesystem::path{ values["FILE_PATH"] };
     const std::filesystem::path SUBDIRS[]{
         "blogs",
         "photo_wall",
@@ -206,7 +206,7 @@ void init_env(std::unordered_map<std::string, std::string>& values)
     }
     for (const auto& sub : SUBDIRS)
     {
-        const auto      dir = root / sub;
+        const auto dir = root / sub;
         std::error_code sub_ec;
         if (!std::filesystem::create_directories(dir, sub_ec) && sub_ec)
         {
@@ -215,11 +215,15 @@ void init_env(std::unordered_map<std::string, std::string>& values)
         }
     }
 
-    spdlog::info(
-        "文件目录已确认：${FILE_PATH}/blogs、${FILE_PATH}/photo_wall、${FILE_PATH}/friend_links、${FILE_PATH}/README。"
+    spdlog::trace(
+        "文件目录已确认："
+        "${FILE_PATH}/blogs、"
+        "${FILE_PATH}/photo_wall、"
+        "${FILE_PATH}/friend_links、"
+        "${FILE_PATH}/README。"
     );
 
-    spdlog::info("环境变量已加载。");
+    spdlog::trace("conf/.env 环境变量加载完成。");
 }
 
 } // namespace config
