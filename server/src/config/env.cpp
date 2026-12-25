@@ -4,7 +4,6 @@
  */
 
 #include "config/env.h"
-#include "config/config.h"
 
 #include <algorithm>
 #include <charconv>
@@ -18,10 +17,11 @@
 
 #include <spdlog/spdlog.h>
 
-namespace
-{
-/// 必需的环境变量列表。
-constexpr std::string_view REQUIRED_KEYS[] = {
+#include "config/config.h"
+
+namespace {
+
+constexpr std::string_view REQUIRED_KEYS[]{ ///< 必需的环境变量列表。
     "FRONTEND_ORIGIN",
     "SERVER_HOST",
     "SERVER_PORT",
@@ -39,218 +39,198 @@ constexpr std::string_view REQUIRED_KEYS[] = {
     "REDIS_POOL_SIZE",
 };
 
-    /**
-     * @brief 去除字符串首尾的空白字符。
-     * @param s 原始字符串。
-     * @return 去除空白后的字符串。
-     */
-    auto trim(std::string_view s) -> std::string_view
+/**
+ * @brief 去除字符串首尾的空白字符。
+ * @param s 原始字符串。
+ * @return 去除空白后的字符串。
+ */
+auto trim(std::string_view s) -> std::string_view
+{
+    while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r'))
     {
-        while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r'))
-            s.remove_prefix(1);
-        while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r'))
-            s.remove_suffix(1);
-        return s;
+        s.remove_prefix(1);
+    }
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r'))
+    {
+        s.remove_suffix(1);
+    }
+    return s;
+}
+
+/**
+ * @brief 校验端口号环境变量。
+ * @param value 端口号字符串。
+ * @param key   环境变量名。
+ */
+void check_port(std::string_view value, std::string_view key)
+{
+    unsigned int parsed{ 0 };
+    const auto [ptr, ec] = std::from_chars(value.data(), value.data() + value.size(), parsed);
+    if (ec != std::errc{ } || ptr != value.data() + value.size() || parsed == 0 || parsed > 65535)
+    {
+        spdlog::error("环境变量 {} 必须是有效的端口号！", key);
+        std::exit(1);
+    }
+}
+
+/**
+ * @brief 解析 .env 文件并写入环境变量存储。
+ * @param path .env 文件路径。
+ * @param env  环境变量存储。
+ */
+void load_env_file(const std::filesystem::path& path, std::unordered_map<std::string, std::string>& env)
+{
+    std::ifstream ifs{ path };
+    if (!ifs)
+    {
+        spdlog::error("无法读取 .env 文件：{}", path.string());
+        std::exit(1);
     }
 
-    /**
-     * @brief 解析 .env 文件并写入环境变量存储。
-     * @param path .env 文件路径。
-     * @param env  环境变量存储。
-     */
-    void load_env_file(const std::filesystem::path& path, std::unordered_map<std::string, std::string>& env)
+    std::string line;
+    while (std::getline(ifs, line))
     {
-        std::ifstream ifs{ path };
-        if (!ifs)
+        auto view = trim(line);
+        if (view.empty() || view.front() == '#')
+            continue;
+
+        if (view.starts_with("export "))
+            view.remove_prefix(7);
+
+        const auto eq = view.find('=');
+        if (eq == std::string_view::npos)
         {
-            spdlog::error("无法读取 .env 文件：{}", path.string());
-            std::exit(1);
+            spdlog::warn("忽略无效的 .env 行：{}", line);
+            continue;
         }
 
-        std::string line;
-        while (std::getline(ifs, line))
+        auto key   = trim(view.substr(0, eq));
+        auto value = trim(view.substr(eq + 1));
+        if (value.size() >= 2
+            && ((value.front() == '"' && value.back() == '"')
+                || (value.front() == '\'' && value.back() == '\'')))
         {
-            auto view = trim(line);
-            if (view.empty() || view.front() == '#')
-                continue;
-
-            if (view.starts_with("export "))
-                view.remove_prefix(7);
-
-            const auto eq = view.find('=');
-            if (eq == std::string_view::npos)
-            {
-                spdlog::warn("忽略无效的 .env 行：{}", line);
-                continue;
-            }
-
-            auto key   = trim(view.substr(0, eq));
-            auto value = trim(view.substr(eq + 1));
-            if (value.size() >= 2
-            &&  ((value.front() == '"' && value.back() == '"')
-              || (value.front() == '\'' && value.back() == '\'')))
-            {
-                value.remove_prefix(1);
-                value.remove_suffix(1);
-            }
-            env.insert_or_assign(std::string{ key }, std::string{ value });
+            value.remove_prefix(1);
+            value.remove_suffix(1);
         }
+        env.insert_or_assign(std::string{ key }, std::string{ value });
     }
+}
 
 } // namespace
 
 
 
+namespace config {
 
-
-namespace config
+void init_env(std::unordered_map<std::string, std::string>& values)
 {
-    void init_env(std::unordered_map<std::string, std::string>& values)
+    // 查找并加载项目的 conf/.env 文件
+    const auto env_file = config::find_config_file(".env");
+    load_env_file(env_file, values);
+
+    // 校验必需的环境变量
+    for (const auto& key : REQUIRED_KEYS)
     {
-        // 查找并加载项目的 conf/.env 文件
-        const auto env_file = config::find_config_file(".env");
-        load_env_file(env_file, values);
-
-        // 校验必需的环境变量
-        for (const auto& key : REQUIRED_KEYS)
+        if (values[std::string{ key }].empty())
         {
-            if (values[std::string{ key }].empty())
-            {
-                spdlog::error("缺少必需的环境变量 {}！", key);
-                std::exit(1);
-            }
-        }
-
-        // SERVER_PORT 必须是 1~65535 的端口号
-        {
-            const auto& server_port = values["SERVER_PORT"];
-            unsigned int parsed     = 0;
-            const auto [ptr, ec]    = std::from_chars(
-                server_port.data(),
-                server_port.data() + server_port.size(),
-                parsed
-            );
-            if (ec != std::errc{} || ptr != server_port.data() + server_port.size()
-            ||  parsed == 0 || parsed > 65535)
-            {
-                spdlog::error("环境变量 SERVER_PORT 必须是有效的端口号！");
-                std::exit(1);
-            }
-        }
-
-        // 校验 FIXED_SALT：16 字节盐值的 hex 编码（32 个 hex 字符）
-        const auto& fixed_salt = values["FIXED_SALT"];
-        const bool fixed_salt_valid{
-            fixed_salt.size() == 32 &&
-            std::all_of(fixed_salt.begin(), fixed_salt.end(),
-                [](unsigned char c)
-                {
-                    return (c >= '0' && c <= '9')
-                        || (c >= 'a' && c <= 'f')
-                        || (c >= 'A' && c <= 'F');
-                }
-            )
-        };
-        if (!fixed_salt_valid)
-        {
-            spdlog::error("环境变量 FIXED_SALT 必须是 32 位十六进制字符串（16 字节盐值）！");
+            spdlog::error("缺少必需的环境变量：{}", key);
             std::exit(1);
         }
-
-        // DB_POOL_SIZE 必须是正整数
-        {
-            const auto& pool_size = values["DB_POOL_SIZE"];
-            std::size_t parsed    = 0;
-            const auto [ptr, ec]  = std::from_chars(
-                pool_size.data(),
-                pool_size.data() + pool_size.size(),
-                parsed
-            );
-            if (ec != std::errc{} || ptr != pool_size.data() + pool_size.size() || parsed == 0)
-            {
-                spdlog::error("环境变量 DB_POOL_SIZE 必须是正整数！");
-                std::exit(1);
-            }
-        }
-
-        // SESSION_TTL_MINUTES 必须是正整数
-        {
-            const auto& ttl_minutes = values["SESSION_TTL_MINUTES"];
-            std::size_t parsed      = 0;
-            const auto [ptr, ec]    = std::from_chars(
-                ttl_minutes.data(),
-                ttl_minutes.data() + ttl_minutes.size(),
-                parsed
-            );
-            if (ec != std::errc{} || ptr != ttl_minutes.data() + ttl_minutes.size() || parsed == 0)
-            {
-                spdlog::error("环境变量 SESSION_TTL_MINUTES 必须是正整数！");
-                std::exit(1);
-            }
-        }
-
-        // REDIS_PORT 必须是 1~65535 的端口号
-        {
-            const auto& redis_port = values["REDIS_PORT"];
-            unsigned int parsed    = 0;
-            const auto [ptr, ec]   = std::from_chars(
-                redis_port.data(),
-                redis_port.data() + redis_port.size(),
-                parsed
-            );
-            if (ec != std::errc{} || ptr != redis_port.data() + redis_port.size()
-            ||  parsed == 0 || parsed > 65535)
-            {
-                spdlog::error("环境变量 REDIS_PORT 必须是有效的端口号！");
-                std::exit(1);
-            }
-        }
-
-        // REDIS_POOL_SIZE 必须是正整数
-        {
-            const auto& pool_size = values["REDIS_POOL_SIZE"];
-            std::size_t parsed   = 0;
-            const auto [ptr, ec] = std::from_chars(
-                pool_size.data(),
-                pool_size.data() + pool_size.size(),
-                parsed
-            );
-            if (ec != std::errc{} || ptr != pool_size.data() + pool_size.size() || parsed == 0)
-            {
-                spdlog::error("环境变量 REDIS_POOL_SIZE 必须是正整数！");
-                std::exit(1);
-            }
-        }
-
-        // 统一创建并检测 FILE_PATH 下的所有文件目录
-        const auto root = std::filesystem::path{ values["FILE_PATH"] };
-        const std::filesystem::path SUBDIRS[] = {
-            "blogs",
-            "photo_wall",
-            "friend_links",
-            "README",
-        };
-
-        std::error_code ec;
-        if (!std::filesystem::create_directories(root, ec) && ec)
-        {
-            spdlog::error("文件根目录不可用：{}（{}）", root.string(), ec.message());
-            std::exit(1);
-        }
-        for (const auto& sub : SUBDIRS)
-        {
-            const auto dir = root / sub;
-            std::error_code sub_ec;
-            if (!std::filesystem::create_directories(dir, sub_ec) && sub_ec)
-            {
-                spdlog::error("目录不可用：{}（{}）", dir.string(), sub_ec.message());
-                std::exit(1);
-            }
-        }
-
-        spdlog::info("文件目录已确认：${FILE_PATH}/blogs、${FILE_PATH}/photo_wall、${FILE_PATH}/friend_links、${FILE_PATH}/README。");
-
-        spdlog::info("环境变量已加载。");
     }
 
+    // SERVER_PORT 必须是 1~65535 的端口号
+    check_port(values["SERVER_PORT"], "SERVER_PORT");
+
+    // 校验 FIXED_SALT：16 字节盐值的 hex 编码（32 个 hex 字符）
+    const auto& fixed_salt = values["FIXED_SALT"];
+    const bool fixed_salt_valid{
+        fixed_salt.size() == 32
+        && std::all_of(
+            fixed_salt.begin(),
+            fixed_salt.end(),
+            [](unsigned char c) -> bool
+            {
+                return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            }
+        )
+    };
+    if (!fixed_salt_valid)
+    {
+        spdlog::error("环境变量 FIXED_SALT 必须是 32 位十六进制字符串（16 字节盐值）！");
+        std::exit(1);
+    }
+
+    // DB_POOL_SIZE 必须是正整数
+    {
+        const auto& pool_size = values["DB_POOL_SIZE"];
+        std::size_t parsed    = 0;
+        const auto [ptr, ec]  = std::from_chars(pool_size.data(), pool_size.data() + pool_size.size(), parsed);
+        if (ec != std::errc{ } || ptr != pool_size.data() + pool_size.size() || parsed == 0)
+        {
+            spdlog::error("环境变量 DB_POOL_SIZE 必须是正整数！");
+            std::exit(1);
+        }
+    }
+
+    // SESSION_TTL_MINUTES 必须是正整数
+    {
+        const auto& ttl_minutes = values["SESSION_TTL_MINUTES"];
+        std::size_t parsed      = 0;
+        const auto [ptr, ec]    = std::from_chars(ttl_minutes.data(), ttl_minutes.data() + ttl_minutes.size(), parsed);
+        if (ec != std::errc{ } || ptr != ttl_minutes.data() + ttl_minutes.size() || parsed == 0)
+        {
+            spdlog::error("环境变量 SESSION_TTL_MINUTES 必须是正整数！");
+            std::exit(1);
+        }
+    }
+
+    // REDIS_PORT 必须是 1~65535 的端口号
+    check_port(values["REDIS_PORT"], "REDIS_PORT");
+
+    // REDIS_POOL_SIZE 必须是正整数
+    {
+        const auto& pool_size = values["REDIS_POOL_SIZE"];
+        std::size_t parsed    = 0;
+        const auto [ptr, ec]  = std::from_chars(pool_size.data(), pool_size.data() + pool_size.size(), parsed);
+        if (ec != std::errc{ } || ptr != pool_size.data() + pool_size.size() || parsed == 0)
+        {
+            spdlog::error("环境变量 REDIS_POOL_SIZE 必须是正整数！");
+            std::exit(1);
+        }
+    }
+
+    // 统一创建并检测 FILE_PATH 下的所有文件目录
+    const auto                  root      = std::filesystem::path{ values["FILE_PATH"] };
+    const std::filesystem::path SUBDIRS[]{
+        "blogs",
+        "photo_wall",
+        "friend_links",
+        "README",
+    };
+
+    std::error_code ec;
+    if (!std::filesystem::create_directories(root, ec) && ec)
+    {
+        spdlog::error("文件根目录不可用：{}（{}）", root.string(), ec.message());
+        std::exit(1);
+    }
+    for (const auto& sub : SUBDIRS)
+    {
+        const auto      dir = root / sub;
+        std::error_code sub_ec;
+        if (!std::filesystem::create_directories(dir, sub_ec) && sub_ec)
+        {
+            spdlog::error("目录不可用：{}（{}）", dir.string(), sub_ec.message());
+            std::exit(1);
+        }
+    }
+
+    spdlog::info(
+        "文件目录已确认：${FILE_PATH}/blogs、${FILE_PATH}/photo_wall、${FILE_PATH}/friend_links、${FILE_PATH}/README。"
+    );
+
+    spdlog::info("环境变量已加载。");
 }
+
+} // namespace config
