@@ -217,20 +217,20 @@ namespace http
                     return;
                 }
 
-                auto [err, result] = img::upload_image(conn, file.filename, file.content);
-                if (err)
+                const auto result = img::upload_image(conn, file.filename, file.content);
+                if (!result.has_value())
                 {
-                    spdlog::error("{}失败：{}", ACTION, *err);
+                    spdlog::error("{}失败：{}", ACTION, result.error());
                     res.status = 500;
 
-                    json["error"] = *err;
+                    json["error"] = result.error();
                     res.set_content(json.dump(), "application/json");
                     return;
                 }
 
                 spdlog::info("{}成功：{}。", ACTION, file.filename);
 
-                json = result;
+                json = result.value();
                 res.set_content(json.dump(), "application/json");
 
                 // 删除旧缓存

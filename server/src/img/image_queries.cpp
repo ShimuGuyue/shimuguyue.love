@@ -127,7 +127,7 @@ auto upload_image(
     pqxx::connection& conn,
     std::string_view filename,
     std::string_view data
-) -> std::pair<std::optional<std::string>, nlohmann::json>
+) -> std::expected<nlohmann::json, std::string>
 {
     spdlog::trace("正在上传照片墙图片...");
 
@@ -136,13 +136,13 @@ auto upload_image(
     if (ext_pos == std::string::npos)
     {
         spdlog::trace("上传失败：文件缺少拓展名。");
-        return { std::string{ "文件缺少扩展名" }, { } };
+        return std::unexpected("文件缺少扩展名");
     }
     const auto ext = filename.substr(ext_pos);
     if (ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".gif" && ext != ".webp" && ext != ".svg")
     {
         spdlog::trace("上传失败：不支持的文件格式。");
-        return { std::string{ "不支持的文件格式" }, { } };
+        return std::unexpected("不支持的文件格式");
     }
 
     // 插入数据库获取 id
@@ -169,20 +169,20 @@ auto upload_image(
     std::filesystem::create_directories(std::filesystem::path(full).parent_path(), ec);
     if (ec)
     {
-        spdlog::error("创建目录失败: {} - {}", full, ec.message());
-        return { std::string{ "上传图片失败" }, { } };
+        spdlog::trace("创建目录失败: {} - {}", full, ec.message());
+        return std::unexpected("上传图片失败");
     }
     std::ofstream ofs{ full, std::ios::binary };
     if (!ofs)
     {
-        spdlog::error("打开文件失败: {}", full);
-        return { std::string{ "上传图片失败" }, { } };
+        spdlog::trace("打开文件失败: {}", full);
+        return std::unexpected("上传图片失败");
     }
     ofs.write(data.data(), static_cast<std::streamsize>(data.size()));
     if (!ofs)
     {
-        spdlog::error("写入文件失败: {}", full);
-        return { std::string{ "上传图片失败" }, { } };
+        spdlog::trace("写入文件失败: {}", full);
+        return std::unexpected("上传图片失败");
     }
     ofs.close();
     spdlog::trace("将图片文件写入目录完成。");
@@ -191,7 +191,7 @@ auto upload_image(
     result["id"]   = image_id;
     result["path"] = rel_path;
     spdlog::trace("上传照片墙图片完成。");
-    return { std::nullopt, result };
+    return result;
 }
 
 } // namespace img

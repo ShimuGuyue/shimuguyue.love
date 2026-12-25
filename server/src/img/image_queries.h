@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -66,12 +67,13 @@ namespace img {
  * @param conn     数据库连接。
  * @param filename 原始文件名（用于提取扩展名）。
  * @param data     文件二进制内容。
- * @return 第一个元素为错误消息（std::nullopt 表示成功），第二个为结果 JSON（含 id, path）。
+ * @return 成功返回结果 JSON（含 id, path）；
+ *         失败返回错误消息。
  */
 [[nodiscard]] auto upload_image(
     pqxx::connection& conn,
     std::string_view filename,
     std::string_view data
-) -> std::pair<std::optional<std::string>, nlohmann::json>;
+) -> std::expected<nlohmann::json, std::string>;
 
 } // namespace img
