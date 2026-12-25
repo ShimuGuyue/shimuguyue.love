@@ -5,7 +5,6 @@
 
 #include "config/env.h"
 #include "config/config.h"
-#include "config/config_map.h"
 
 #include <algorithm>
 #include <charconv>
@@ -15,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_map>
 
 #include <spdlog/spdlog.h>
 
@@ -58,7 +58,7 @@ constexpr std::string_view REQUIRED_KEYS[] = {
      * @param path .env 文件路径。
      * @param env  环境变量存储。
      */
-    void load_env_file(const std::filesystem::path& path, config::ConfigMap& env)
+    void load_env_file(const std::filesystem::path& path, std::unordered_map<std::string, std::string>& env)
     {
         std::ifstream ifs{ path };
         if (!ifs)
@@ -93,7 +93,7 @@ constexpr std::string_view REQUIRED_KEYS[] = {
                 value.remove_prefix(1);
                 value.remove_suffix(1);
             }
-            env.set(std::string{ key }, std::string{ value });
+            env.insert_or_assign(std::string{ key }, std::string{ value });
         }
     }
 
@@ -105,7 +105,7 @@ constexpr std::string_view REQUIRED_KEYS[] = {
 
 namespace config
 {
-    void init_env()
+    void init_env(std::unordered_map<std::string, std::string>& values)
     {
         // 查找并加载项目的 conf/.env 文件
         const auto env_file = config::find_config_file(".env");
@@ -114,12 +114,12 @@ namespace config
             spdlog::error("未找到 conf/.env 文件！请将 .env 放在项目 conf/ 目录中。");
             std::exit(1);
         }
-        load_env_file(*env_file, ConfigMap::config_values);
+        load_env_file(*env_file, values);
 
         // 校验必需的环境变量
         for (const auto& key : REQUIRED_KEYS)
         {
-            if (ConfigMap::config_values[std::string{ key }].empty())
+            if (values[std::string{ key }].empty())
             {
                 spdlog::error("缺少必需的环境变量 {}！", key);
                 std::exit(1);
@@ -128,7 +128,7 @@ namespace config
 
         // SERVER_PORT 必须是 1~65535 的端口号
         {
-            const auto& server_port = ConfigMap::config_values["SERVER_PORT"];
+            const auto& server_port = values["SERVER_PORT"];
             unsigned int parsed     = 0;
             const auto [ptr, ec]    = std::from_chars(
                 server_port.data(),
@@ -144,7 +144,7 @@ namespace config
         }
 
         // 校验 FIXED_SALT：16 字节盐值的 hex 编码（32 个 hex 字符）
-        const auto& fixed_salt = ConfigMap::config_values["FIXED_SALT"];
+        const auto& fixed_salt = values["FIXED_SALT"];
         const bool fixed_salt_valid{
             fixed_salt.size() == 32 &&
             std::all_of(fixed_salt.begin(), fixed_salt.end(),
@@ -164,7 +164,7 @@ namespace config
 
         // DB_POOL_SIZE 必须是正整数
         {
-            const auto& pool_size = ConfigMap::config_values["DB_POOL_SIZE"];
+            const auto& pool_size = values["DB_POOL_SIZE"];
             std::size_t parsed    = 0;
             const auto [ptr, ec]  = std::from_chars(
                 pool_size.data(),
@@ -180,7 +180,7 @@ namespace config
 
         // SESSION_TTL_MINUTES 必须是正整数
         {
-            const auto& ttl_minutes = ConfigMap::config_values["SESSION_TTL_MINUTES"];
+            const auto& ttl_minutes = values["SESSION_TTL_MINUTES"];
             std::size_t parsed      = 0;
             const auto [ptr, ec]    = std::from_chars(
                 ttl_minutes.data(),
@@ -196,7 +196,7 @@ namespace config
 
         // REDIS_PORT 必须是 1~65535 的端口号
         {
-            const auto& redis_port = ConfigMap::config_values["REDIS_PORT"];
+            const auto& redis_port = values["REDIS_PORT"];
             unsigned int parsed    = 0;
             const auto [ptr, ec]   = std::from_chars(
                 redis_port.data(),
@@ -213,7 +213,7 @@ namespace config
 
         // REDIS_POOL_SIZE 必须是正整数
         {
-            const auto& pool_size = ConfigMap::config_values["REDIS_POOL_SIZE"];
+            const auto& pool_size = values["REDIS_POOL_SIZE"];
             std::size_t parsed   = 0;
             const auto [ptr, ec] = std::from_chars(
                 pool_size.data(),
@@ -228,7 +228,7 @@ namespace config
         }
 
         // 统一创建并检测 FILE_PATH 下的所有文件目录
-        const auto root = std::filesystem::path{ ConfigMap::config_values["FILE_PATH"] };
+        const auto root = std::filesystem::path{ values["FILE_PATH"] };
         const std::filesystem::path SUBDIRS[] = {
             "blogs",
             "photo_wall",

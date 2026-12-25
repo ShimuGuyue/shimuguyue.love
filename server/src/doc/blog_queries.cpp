@@ -685,7 +685,7 @@ namespace
         fm << blog.content;
 
         const std::filesystem::path out_path{
-            std::filesystem::path{ config::config()["FILE_PATH"] } / "blogs"
+            std::filesystem::path{ config::get("FILE_PATH") } / "blogs"
             / doc::blog_md_file_name(blog.title)
         };
         std::filesystem::create_directories(out_path.parent_path());
@@ -708,7 +708,7 @@ namespace
     auto delete_blog_md(std::string_view title) -> std::optional<std::string>
     {
         std::error_code ec;
-        const std::filesystem::path blogs_root{ std::filesystem::path{ config::config()["FILE_PATH"] } / "blogs" };
+        const std::filesystem::path blogs_root{ std::filesystem::path{ config::get("FILE_PATH") } / "blogs" };
         const std::filesystem::path md_path{ blogs_root / doc::blog_md_file_name(title) };
         std::filesystem::remove(md_path, ec);
         if (ec)

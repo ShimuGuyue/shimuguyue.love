@@ -141,7 +141,7 @@ namespace http
 
                 res.set_content(json.dump(), "application/json");
 
-                cache_set_list(key, res.body, std::stoll(config::config()["CACHE_TTL_CATEGORIES"]));
+                cache_set_list(key, res.body, std::stoll(config::get("CACHE_TTL_CATEGORIES")));
 
                 spdlog::info("博客分类列表已加入缓存。");
             }
@@ -211,7 +211,7 @@ namespace http
 
                 res.set_content(json.dump(), "application/json");
 
-                cache_set_list(key, res.body, std::stoll(config::config()["CACHE_TTL_TAGS"]));
+                cache_set_list(key, res.body, std::stoll(config::get("CACHE_TTL_TAGS")));
 
                 spdlog::info("博客标签列表已加入缓存。");
             }
@@ -236,7 +236,7 @@ namespace http
         if (req.has_param("page_size"))
             page_size = uint_param(req, "page_size", 0);
         else if (req.has_param("page"))
-            page_size = std::stoi(config::config()["BLOGS_PAGESIZE"]);
+            page_size = std::stoi(config::get("BLOGS_PAGESIZE"));
 
         std::unordered_map<std::string, std::string> params;
         if (req.has_param("category_ids"))
@@ -340,7 +340,7 @@ namespace http
 
                 if (!blogs.empty())
                 {
-                    cache_set_list(key, res.body, std::stoll(config::config()["CACHE_TTL_BLOGS"]));
+                    cache_set_list(key, res.body, std::stoll(config::get("CACHE_TTL_BLOGS")));
 
                     spdlog::info("非空博客列表已加入缓存。");
                 }
@@ -411,7 +411,7 @@ namespace http
 
                 res.set_content(json.dump(), "application/json");
 
-                cache::set(key, res.body, std::stoll(config::config()["CACHE_TTL_BLOG"]));
+                cache::set(key, res.body, std::stoll(config::get("CACHE_TTL_BLOG")));
 
                 spdlog::info("博客详情已写入缓存：{}。", blog_id);
             }

@@ -1,19 +1,36 @@
 /**
  * @file config/config.cpp
- * @brief 配置统一初始化入口实现
+ * @brief 配置加载与存储实现
  */
 
 #include "config/config.h"
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <unordered_map>
 
 #include "config/cache.h"
 #include "config/env.h"
 #include "config/page_size.h"
 
+namespace {
+
+/**
+ * @brief 全部配置项存储（.env 环境变量与 cache.yml / page_size.yml 配置项）。
+ */
+std::unordered_map<std::string, std::string> config_values;
+
+} // namespace
+
+
+
 namespace config
 {
-    auto config() -> const ConfigMap&
+
+    auto get(const std::string& key) -> const std::string&
     {
-        return ConfigMap::instance();
+        return config_values.at(key);
     }
 
     auto find_conf_dir() -> std::optional<std::filesystem::path>
@@ -54,9 +71,9 @@ namespace config
 
     void init()
     {
-        init_env();
-        init_cache();
-        init_page_size();
+        init_env(config_values);
+        init_cache(config_values);
+        init_page_size(config_values);
     }
 
 } // namespace config

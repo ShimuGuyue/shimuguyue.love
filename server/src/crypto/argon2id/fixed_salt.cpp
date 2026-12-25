@@ -91,7 +91,7 @@ auto hash_with_fixed_salt(std::string_view data) -> std::optional<std::string>
 
     // 使用环境变量 FIXED_SALT 指定的盐值进行确定性哈希，输出为 32 字节二进制
     // crypto_pwhash_BYTES = 32（libsodium 固定值；unofficial-sodium 未导出该宏）
-    const auto salt = hex_to_salt(config::config()["FIXED_SALT"]);
+    const auto salt = hex_to_salt(config::get("FIXED_SALT"));
     if (!salt.has_value())
     {
         spdlog::trace("哈希失败：FIXED_SALT 格式无效。");

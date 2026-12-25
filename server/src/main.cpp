@@ -35,5 +35,5 @@ int main(int argc, char* argv[])
 
     spdlog::info("项目初始化完成。\n");
 
-    svr.listen(config::config()["SERVER_HOST"], std::stoi(config::config()["SERVER_PORT"]));
+    svr.listen(config::get("SERVER_HOST"), std::stoi(config::get("SERVER_PORT")));
 }

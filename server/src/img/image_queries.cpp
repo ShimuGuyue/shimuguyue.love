@@ -111,7 +111,7 @@ auto delete_image(
 
     std::error_code ec;
     std::filesystem::path file_path{
-        std::filesystem::path{ config::config()["FILE_PATH"] } / "photo_wall" / std::string{ path }
+        std::filesystem::path{ config::get("FILE_PATH") } / "photo_wall" / std::string{ path }
     };
     if (!std::filesystem::remove(file_path, ec) && ec)
     {
@@ -164,7 +164,7 @@ auto upload_image(
 
     // 写入文件
     spdlog::trace("正在将图片文件写入目录...");
-    const auto      full = (std::filesystem::path{ config::config()["FILE_PATH"] } / "photo_wall" / rel_path).string();
+    const auto      full = (std::filesystem::path{ config::get("FILE_PATH") } / "photo_wall" / rel_path).string();
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path(full).parent_path(), ec);
     if (ec)

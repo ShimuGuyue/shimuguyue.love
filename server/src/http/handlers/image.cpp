@@ -52,7 +52,7 @@ namespace http
 
                 spdlog::debug("照片墙信息从数据库获取成功。");
 
-                cache_set_list(key, res.body, std::stoll(config::config()["CACHE_TTL_IMAGES"]));
+                cache_set_list(key, res.body, std::stoll(config::get("CACHE_TTL_IMAGES")));
 
                 spdlog::info("照片墙信息已加入缓存。");
             }

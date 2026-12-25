@@ -7,13 +7,15 @@
 #include "config/config.h"
 
 #include <cstdlib>
+#include <string>
+#include <unordered_map>
 
 #include <spdlog/spdlog.h>
 #include <yaml-cpp/yaml.h>
 
 namespace config
 {
-    void init_page_size()
+    void init_page_size(std::unordered_map<std::string, std::string>& values)
     {
         const auto path = config::find_config_file("page_size.yml");
         if (!path)
@@ -58,8 +60,8 @@ namespace config
             }
         };
 
-        // 校验通过的每页条数写入 ConfigMap，全部配置统一存储于此
-        ConfigMap::config_values.set("BLOGS_PAGESIZE", std::to_string(read_size(root, "blogs")));
+        // 校验通过的每页条数写入配置项存储
+        values.insert_or_assign("BLOGS_PAGESIZE", std::to_string(read_size(root, "blogs")));
 
         spdlog::info("conf/page_size.yml 分页配置加载完成。");
     }

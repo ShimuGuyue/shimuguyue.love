@@ -21,13 +21,13 @@ namespace http {
 
 void setup_routes(httplib::Server& svr)
 {
-    const std::string allowed = config::config()["FRONTEND_ORIGIN"];
+    const std::string allowed = config::get("FRONTEND_ORIGIN");
 
     // 挂载静态文件服务:
     // 照片墙目录为 FILE_PATH/photo_wall，对外访问路径与目录同名
     svr.set_mount_point(
         "/photo_wall",
-        (std::filesystem::path{ config::config()["FILE_PATH"] } / "photo_wall").string()
+        (std::filesystem::path{ config::get("FILE_PATH") } / "photo_wall").string()
     );
 
     svr.Options(

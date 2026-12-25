@@ -76,7 +76,7 @@ namespace db
     void init()
     {
         const auto pool_size = static_cast<std::size_t>(
-            std::stoull(config::config()["DB_POOL_SIZE"])
+            std::stoull(config::get("DB_POOL_SIZE"))
         );
         ConnectionPool::instance().create(pool_size);
 

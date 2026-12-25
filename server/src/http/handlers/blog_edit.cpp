@@ -608,7 +608,7 @@ namespace http
                     return;
                 }
 
-                const auto blogs_root = std::filesystem::path{ config::config()["FILE_PATH"] } / "blogs";
+                const auto blogs_root = std::filesystem::path{ config::get("FILE_PATH") } / "blogs";
                 const auto md_path = blogs_root / doc::blog_md_file_name(blog->title);
 
                 // 文件存在及权限检查

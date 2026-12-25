@@ -47,14 +47,13 @@ namespace
      */
     auto build_conninfo() -> std::string
     {
-        const auto& config_map = config::config();
         return std::format(
             "host={} port={} dbname={} user={} password={} "
             "connect_timeout={} tcp_user_timeout={} "
             "keepalives=1 keepalives_idle=60 keepalives_interval=10 keepalives_count=5 "
             "options='-c statement_timeout={} -c lock_timeout={}'",
-            config_map["PGHOST"],     config_map["PGPORT"], config_map["PGDATABASE"],
-            config_map["PGUSER"],     config_map["PGPASSWORD"],
+            config::get("PGHOST"),     config::get("PGPORT"), config::get("PGDATABASE"),
+            config::get("PGUSER"),     config::get("PGPASSWORD"),
             CONNECT_TIMEOUT_SECONDS,  TCP_USER_TIMEOUT_MS,
             STATEMENT_TIMEOUT_MS,     LOCK_TIMEOUT_MS
         );

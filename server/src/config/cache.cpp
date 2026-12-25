@@ -7,13 +7,15 @@
 #include "config/config.h"
 
 #include <cstdlib>
+#include <string>
+#include <unordered_map>
 
 #include <spdlog/spdlog.h>
 #include <yaml-cpp/yaml.h>
 
 namespace config
 {
-    void init_cache()
+    void init_cache(std::unordered_map<std::string, std::string>& values)
     {
         const auto path = config::find_config_file("cache.yml");
         if (!path)
@@ -58,12 +60,12 @@ namespace config
             }
         };
 
-        // 校验通过的有效期写入 ConfigMap，全部配置统一存储于此
-        ConfigMap::config_values.set("CACHE_TTL_CATEGORIES", std::to_string(read_ttl(root, "categories")));
-        ConfigMap::config_values.set("CACHE_TTL_TAGS",       std::to_string(read_ttl(root, "tags")));
-        ConfigMap::config_values.set("CACHE_TTL_BLOGS",      std::to_string(read_ttl(root, "blogs")));
-        ConfigMap::config_values.set("CACHE_TTL_BLOG",       std::to_string(read_ttl(root, "blog")));
-        ConfigMap::config_values.set("CACHE_TTL_IMAGES",     std::to_string(read_ttl(root, "images")));
+        // 校验通过的有效期写入配置项存储
+        values.insert_or_assign("CACHE_TTL_CATEGORIES", std::to_string(read_ttl(root, "categories")));
+        values.insert_or_assign("CACHE_TTL_TAGS",       std::to_string(read_ttl(root, "tags")));
+        values.insert_or_assign("CACHE_TTL_BLOGS",      std::to_string(read_ttl(root, "blogs")));
+        values.insert_or_assign("CACHE_TTL_BLOG",       std::to_string(read_ttl(root, "blog")));
+        values.insert_or_assign("CACHE_TTL_IMAGES",     std::to_string(read_ttl(root, "images")));
 
         spdlog::info("conf/cache.yml 缓存有效期配置加载完成。");
     }

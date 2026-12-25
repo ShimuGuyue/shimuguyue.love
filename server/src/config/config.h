@@ -1,6 +1,6 @@
 /**
  * @file config/config.h
- * @brief 配置统一初始化入口
+ * @brief 配置加载与存储接口
  */
 #pragma once
 
@@ -8,15 +8,19 @@
 #include <optional>
 #include <string>
 
-#include "config/config_map.h"
-
+/**
+ * @namespace config
+ * @brief 配置加载与存储。
+ */
 namespace config
 {
+
     /**
-     * @brief 获取配置项单例存储（.env 环境变量与 cache.yml / page_size.yml 配置项）。
-     * @return 配置项存储的只读引用。
+     * @brief 读取配置项的值。
+     * @param key 配置项键名。
+     * @return 配置项的值；不存在时返回空字符串。
      */
-    [[nodiscard]] auto config() -> const ConfigMap&;
+    [[nodiscard]] auto get(const std::string& key) -> const std::string&;
 
     /**
      * @brief 从当前目录向上查找项目 conf/ 配置目录。
