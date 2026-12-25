@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 
 #include <sodium.h>
 #include <spdlog/spdlog.h>
@@ -36,10 +37,10 @@ auto bin_to_hex(const unsigned char* data, std::size_t len) -> std::string
 /**
  * @brief 将 hex 字符转换为半字节值。
  * @param c hex 字符。
- * @return 0 ~ 15；
- *         无效字符返回 -1。
+ * @return 转换成功返回 0 ~ 15；
+ *         无效字符返回 std::nullopt。
  */
-auto hex_char_to_nibble(char c) -> int
+auto hex_char_to_nibble(char c) -> std::optional<int>
 {
     if (c >= '0' && c <= '9')
         return c - '0';
@@ -47,7 +48,7 @@ auto hex_char_to_nibble(char c) -> int
         return c - 'a' + 10;
     if (c >= 'A' && c <= 'F')
         return c - 'A' + 10;
-    return -1;
+    return std::nullopt;
 }
 
 /**
@@ -66,9 +67,10 @@ auto hex_to_salt(std::string_view hex, std::array<unsigned char, crypto_pwhash_S
     {
         const auto hi = hex_char_to_nibble(hex[i * 2]);
         const auto lo = hex_char_to_nibble(hex[i * 2 + 1]);
-        if (hi < 0 || lo < 0)
+        if (hi.has_value() && lo.has_value())
+            salt[i] = static_cast<unsigned char>((hi.value() << 4) | lo.value());
+        else
             return false;
-        salt[i] = static_cast<unsigned char>((hi << 4) | lo);
     }
     return true;
 }
