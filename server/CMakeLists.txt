@@ -44,6 +44,7 @@ add_executable(${PROJECT_NAME}
     src/config/config.cpp
     src/config/env.cpp
     src/config/page_size.cpp
+    src/config/yaml.cpp
 )
 
 # 头文件
