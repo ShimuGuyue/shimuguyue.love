@@ -5,10 +5,12 @@
 
 #include "config/config.h"
 
+#include <cstdlib>
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <unordered_map>
+
+#include <spdlog/spdlog.h>
 
 #include "config/cache.h"
 #include "config/env.h"
@@ -29,38 +31,42 @@ auto get(const std::string& key) -> const std::string&
     return config_values.at(key);
 }
 
-auto find_conf_dir() -> std::optional<std::filesystem::path>
+auto find_conf_dir() -> std::filesystem::path
 {
     // 约定所有配置文件均在 conf/ 下，故目录只向上查找并缓存一次
-    static const auto cached = []() -> std::optional<std::filesystem::path>
-                               {
-                                   std::filesystem::path dir{ std::filesystem::current_path() };
-                                   for (;;)
-                                   {
-                                       std::error_code ec;
-                                       const auto candidate = dir / "conf";
-                                       if (std::filesystem::is_directory(candidate, ec) && !ec)
-                                           return candidate;
+    static const auto cached = 
+        []() -> std::filesystem::path
+        {
+            std::filesystem::path dir{ std::filesystem::current_path() };
+            for (;;)
+            {
+                std::error_code ec;
+                const auto candidate = dir / "conf";
+                if (std::filesystem::is_directory(candidate, ec) && !ec)
+                    return candidate;
 
-                                       const auto parent = dir.parent_path();
-                                       if (parent == dir)
-                                           return std::nullopt;
-                                       dir = parent;
-                                   }
-                               }();
+                const auto parent = dir.parent_path();
+                if (parent == dir)
+                {
+                    spdlog::error("未找到 conf/ 配置目录，请确认配置文件存在且可执行文件位于项目目录内部！");
+                    std::exit(1);
+                }
+                dir = parent;
+            }
+        }();
     return cached;
 }
 
-auto find_config_file(const std::string& filename) -> std::optional<std::filesystem::path>
+auto find_config_file(const std::string& filename) -> std::filesystem::path
 {
-    const auto dir = find_conf_dir();
-    if (!dir)
-        return std::nullopt;
-
-    const auto path = *dir / filename;
+    const auto dir  = find_conf_dir();
+    const auto path = dir / filename;
     std::error_code ec;
     if (!std::filesystem::is_regular_file(path, ec) || ec)
-        return std::nullopt;
+    {
+        spdlog::error("未找到 conf/{} 配置文件！", filename);
+        std::exit(1);
+    }
 
     return path;
 }

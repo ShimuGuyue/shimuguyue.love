@@ -18,16 +18,11 @@ namespace config
     void init_cache(std::unordered_map<std::string, std::string>& values)
     {
         const auto path = config::find_config_file("cache.yml");
-        if (!path)
-        {
-            spdlog::error("未找到 conf/cache.yml 配置文件！请将 cache.yml 放在项目 conf/ 目录中。");
-            std::exit(1);
-        }
 
         YAML::Node root;
         try
         {
-            root = YAML::LoadFile(path->string());
+            root = YAML::LoadFile(path.string());
         }
         catch (const YAML::Exception& e)
         {

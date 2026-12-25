@@ -109,12 +109,7 @@ namespace config
     {
         // 查找并加载项目的 conf/.env 文件
         const auto env_file = config::find_config_file(".env");
-        if (!env_file)
-        {
-            spdlog::error("未找到 conf/.env 文件！请将 .env 放在项目 conf/ 目录中。");
-            std::exit(1);
-        }
-        load_env_file(*env_file, values);
+        load_env_file(env_file, values);
 
         // 校验必需的环境变量
         for (const auto& key : REQUIRED_KEYS)
