@@ -130,15 +130,15 @@ auto login_by_password(
     const auto hash = row["password_hash"].as<std::string>();
 
     const auto verify_result = crypto::Argon2id::verify_with_random_salt(password, hash);
-    if (verify_result == crypto::Argon2id::VerifyResult::Mismatch)
-    {
-        spdlog::trace("登录失败：密码错误。");
-        return std::unexpected("用户名或密码错误");
-    }
-    if (verify_result == crypto::Argon2id::VerifyResult::SystemError)
+    if (!verify_result.has_value())
     {
         spdlog::trace("登录失败：系统故障。");
         return std::unexpected("系统故障，请稍后再试");
+    }
+    if (!verify_result.value())
+    {
+        spdlog::trace("登录失败：密码错误。");
+        return std::unexpected("用户名或密码错误");
     }
 
     // 构建登录结果并查询用户权限

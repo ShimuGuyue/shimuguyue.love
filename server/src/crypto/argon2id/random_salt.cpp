@@ -42,13 +42,13 @@ auto hash_with_random_salt(std::string_view data) -> std::optional<std::string>
     return res;
 }
 
-auto verify_with_random_salt(std::string_view data, std::string_view hash) -> VerifyResult
+auto verify_with_random_salt(std::string_view data, std::string_view hash) -> std::expected<bool, std::string>
 {
     spdlog::trace("正在进行 Argon2id 随机盐验证...");
     if (hash.empty() || data.empty())
     {
         spdlog::trace("验证失败：输入数据或哈希值为空。");
-        return VerifyResult::Mismatch;
+        return false;
     }
 
     // 使用 libsodium 的 crypto_pwhash_str_verify 验证密码与哈希是否匹配
@@ -58,17 +58,17 @@ auto verify_with_random_salt(std::string_view data, std::string_view hash) -> Ve
     if (result == -2)
     {
         spdlog::trace("验证失败：系统错误。");
-        return VerifyResult::SystemError;
+        return std::unexpected("系统错误");
     }
 
     if (result == -1)
     {
         spdlog::trace("验证失败：数据与哈希不匹配。");
-        return VerifyResult::Mismatch;
+        return false;
     }
 
     spdlog::trace("Argon2id 随机盐验证通过。");
-    return VerifyResult::Match;
+    return true;
 }
 
 } // namespace crypto::Argon2id

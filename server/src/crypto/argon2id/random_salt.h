@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -17,17 +18,6 @@
 namespace crypto::Argon2id {
 
 /**
- * @brief 哈希验证结果。
- * @enum VerifyResult
- */
-enum class VerifyResult
-{
-    Match,       ///< 验证通过
-    Mismatch,    ///< 数据与哈希不匹配
-    SystemError, ///< 系统错误
-};
-
-/**
  * @brief 对明文数据进行随机盐哈希。
  * @param data 明文数据。
  * @return 成功返回编码后的哈希字符串，
@@ -39,8 +29,10 @@ enum class VerifyResult
  * @brief 使用随机盐哈希格式验证明文数据是否与哈希值匹配。
  * @param data 待验证的明文数据。
  * @param hash 随机盐哈希字符串（$argon2id$...）。
- * @return VerifyResult。
+ * @return 匹配成功返回 true；
+ *         匹配失败返回 false；
+ *         系统错误返回 std::string 错误信息。
  */
-[[nodiscard]] auto verify_with_random_salt(std::string_view data, std::string_view hash) -> VerifyResult;
+[[nodiscard]] auto verify_with_random_salt(std::string_view data, std::string_view hash) -> std::expected<bool, std::string>;
 
 } // namespace crypto::Argon2id
