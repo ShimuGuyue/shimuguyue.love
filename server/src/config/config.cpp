@@ -34,7 +34,7 @@ auto get(const std::string& key) -> const std::string&
 auto find_conf_dir() -> std::filesystem::path
 {
     // 约定所有配置文件均在 conf/ 下，故目录只向上查找并缓存一次
-    static const auto cached = 
+    static const auto cached =
         []() -> std::filesystem::path
         {
             std::filesystem::path dir{ std::filesystem::current_path() };
