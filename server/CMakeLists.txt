@@ -22,7 +22,8 @@ add_executable(${PROJECT_NAME}
     src/cache/cache.cpp
     src/db/connection.cpp
     src/db/connection_pool.cpp
-    src/crypto/argon2id.cpp
+    src/crypto/argon2id/fixed_salt.cpp
+    src/crypto/argon2id/random_salt.cpp
     src/export/export_data.cpp
     src/export/export_queries.cpp
     src/export/zip_writer.cpp
