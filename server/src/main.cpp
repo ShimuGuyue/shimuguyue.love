@@ -1,9 +1,13 @@
 /**
  * @file main.cpp
  */
-#include <iostream>
+#include "application.hpp"
 
 auto main() -> int
 {
-    std::cout << "hello" << std::endl;
+    Application application{
+        "0.0.0.0",
+        8080
+    };
+    application.run();
 }

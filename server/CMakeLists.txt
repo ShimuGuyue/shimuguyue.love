@@ -18,6 +18,7 @@ find_package(spdlog            CONFIG REQUIRED)
 
 # 源文件
 add_executable(${PROJECT_NAME}
+    src/application.cpp
     src/main.cpp
 )
 
