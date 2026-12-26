@@ -10,6 +10,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include "http/routes.hpp"
+
 Application::Application(
     std::string host,
     std::uint16_t port
@@ -27,8 +29,10 @@ void Application::run()
     std::signal(SIGPIPE, SIG_IGN);
 
     m_server.set_keep_alive_timeout(std::chrono::seconds{ 30 });
-    m_server.set_read_timeout(std::chrono::seconds{ 30 });
-    m_server.set_write_timeout(std::chrono::seconds{ 30 });
+    m_server.set_read_timeout      (std::chrono::seconds{ 30 });
+    m_server.set_write_timeout     (std::chrono::seconds{ 30 });
+
+    http::setup_routes(m_server);
 
     spdlog::info("正在启动后端服务，监听 {}:{}。", m_host, m_port);
     m_server.listen(m_host, static_cast<int>(m_port));
