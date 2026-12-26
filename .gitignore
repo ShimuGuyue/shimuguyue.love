@@ -1,37 +1,32 @@
 ### IDE Settings
 
 /*.code-workspace
+
 /**/.vscode/
 
 ### Environmental Dependency and Build Files
 
+/AGENTS/
+
 /client/node_modules/
 /client/dist/
+
+/server/third_party/
 /server/build/
 
 ### Private Environments
 
 /**/.env
 
-### Agent Tools
-
-/**/.codewhale
-/**/.deepseek/
-
 ### Temp and Log Files
 
-/**/temp/
-/**/tmp/
+/temp/
 
 /**/log/
 /**/*.log
-
-### Third party Dependencies
-
-/AGENTS/
-/server/third_party/
 
 ### TODO LIST
 
 /**/[Tt][Oo][Dd][Oo]/
 /**/[Tt][Oo][Dd][Oo].*
+/**/*.todo
