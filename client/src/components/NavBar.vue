@@ -1,10 +1,27 @@
 <script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
+
+import { useThemeStore } from '@/stores/theme'
+
+const theme = useThemeStore()
+const { isDark } = storeToRefs(theme)
+const { toggle } = theme
 </script>
 
 <template>
   <header class="navbar">
     <RouterLink to="/" class="navbar-logo">石木古月</RouterLink>
+    <button
+      type="button"
+      class="header__theme-btn"
+      :aria-label="isDark ? '切换到亮色主题' : '切换到暗色主题'"
+      :title="isDark ? '切换到亮色主题' : '切换到暗色主题'"
+      :style="{
+        maskImage: `url(https://cdn.jsdelivr.net/npm/heroicons@2.1.1/24/solid/${isDark ? 'moon' : 'sun'}.svg)`,
+      }"
+      @click="toggle"
+    ></button>
     <div class="navbar-spacer"></div>
     <nav class="header__nav" aria-label="主导航">
       <RouterLink to="/" class="header__nav-link">首页</RouterLink>
@@ -13,9 +30,7 @@ import { RouterLink } from 'vue-router'
       <RouterLink to="/about" class="header__nav-link">关于</RouterLink>
       <RouterLink to="/links" class="header__nav-link">友链</RouterLink>
     </nav>
-    <!-- 分割线 -->
     <div class="header__divider"></div>
-    <!-- 个人链接 -->
     <div class="header__social">
       <a
         href="https://github.com/ShimuGuyue"
@@ -37,20 +52,42 @@ import { RouterLink } from 'vue-router'
   z-index: 10000;
   display: flex;
   align-items: center;
-  height: var(--navbar-height, 80px);
+  height: var(--navbar-height);
   padding: 0 32px;
-  background-color: var(--color-nav-bg, #ffffff);
-  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  background-color: var(--color-nav-bg);
+  border-bottom: 1px solid var(--color-nav-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  transition: all var(--transition-speed, 0.2s);
+  transition: all var(--transition-speed);
 }
 
 .navbar-logo {
   font-size: 1.8rem;
   font-weight: 700;
-  color: var(--color-text, #111827);
+  color: var(--color-nav-text);
   text-decoration: none;
-  transition: color var(--transition-speed, 0.2s);
+  transition: color var(--transition-speed);
+}
+
+/* 图标形状由模板内联的 mask-image 提供，background-color 控制图标颜色 */
+.header__theme-btn {
+  width: 24px;
+  height: 24px;
+  margin-left: 16px;
+  padding: 0;
+  border: none;
+  background-color: var(--color-nav-text-secondary);
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  cursor: pointer;
+  transition: background-color var(--transition-speed);
+}
+
+.header__theme-btn:hover {
+  background-color: var(--color-nav-text);
 }
 
 .navbar-spacer {
@@ -66,26 +103,26 @@ import { RouterLink } from 'vue-router'
 
 .header__nav-link {
   font-size: 1.125rem;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-nav-text-secondary);
   text-decoration: none;
-  transition: color var(--transition-speed, 0.2s);
+  transition: color var(--transition-speed);
 }
 
 .header__nav-link:hover {
-  color: var(--color-text, #111827);
+  color: var(--color-nav-text);
 }
 
 .header__nav-link.router-link-active {
   font-weight: 700;
-  color: var(--color-text, #111827);
+  color: var(--color-nav-text);
 }
 
 .header__divider {
   width: 1px;
   height: 24px;
   margin: 0 40px;
-  background-color: var(--color-border, #e5e7eb);
-  transition: background-color var(--transition-speed, 0.2s);
+  background-color: var(--color-nav-border);
+  transition: background-color var(--transition-speed);
 }
 
 .header__social {
@@ -98,17 +135,17 @@ import { RouterLink } from 'vue-router'
   display: block;
   width: 24px;
   height: 24px;
-  background-color: var(--color-text-secondary, #6b7280);
+  background-color: var(--color-nav-text-secondary);
   mask-size: contain;
   mask-repeat: no-repeat;
   mask-position: center;
   -webkit-mask-size: contain;
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-position: center;
-  transition: background-color var(--transition-speed, 0.2s);
+  transition: background-color var(--transition-speed);
 }
 
 .header__social-icon:hover {
-  background-color: var(--color-text, #111827);
+  background-color: var(--color-nav-text);
 }
 </style>

@@ -41,6 +41,7 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const router = createRouter({
+  // HTML5 History 模式：部署时服务端需将未匹配路径回退到 index.html
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
   scrollBehavior: () => ({ top: 0 }),

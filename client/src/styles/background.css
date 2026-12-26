@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light;
+  --color-bg: #ffffff;
+  --color-text: #111827;
+  --color-text-secondary: #6b7280;
+  --color-border: #e5e7eb;
+  --transition-speed: 0.4s;
+  --background-transition-speed: 0.8s;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #111827;
+  --color-text: #f3f4f6;
+  --color-text-secondary: #9ca3af;
+  --color-border: #374151;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  transition:
+    background-color var(--transition-speed),
+    color var(--transition-speed);
+}
+
+/*
+ * ::before 始终显示亮色背景图，::after 显示暗色背景图并通过 opacity 过渡；
+ * 背景从导航栏下方开始并顶部对齐，使背景图最上方的部分可见。
+ * 这样可以在 background-image 不支持平滑过渡的情况下实现主题切换动画。
+ */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  top: var(--navbar-height);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: cover;
+  pointer-events: none;
+}
+
+body::before {
+  background-image: url('../assets/background/background-light.jpg');
+}
+
+body::after {
+  background-image: url('../assets/background/background-dark.jpg');
+  opacity: 0;
+  transition: opacity var(--background-transition-speed) ease;
+}
+
+:root[data-theme='dark'] body::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    transition: none;
+  }
+}

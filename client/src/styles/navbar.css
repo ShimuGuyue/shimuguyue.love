@@ -1,0 +1,17 @@
+/* 导航栏主题配色，取值对应各主题的背景图 */
+:root {
+  --color-nav-bg: #fccceb;
+  --color-nav-text: #4d2d72;
+  --color-nav-text-secondary: #6b3fa0;
+  --color-nav-border: #e695cd;
+  --navbar-height: 80px;
+}
+
+:root[data-theme='dark'] {
+  --color-nav-bg: #151945;
+  --color-nav-text: #f5e6fb;
+  --color-nav-text-secondary: #c1b4f9;
+  --color-nav-border: #3f3a85;
+}
+
+/* NavBar.vue 中使用的 --transition-speed 定义在 background.css 中 */
