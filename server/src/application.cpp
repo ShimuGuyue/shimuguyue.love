@@ -5,21 +5,12 @@
 
 #include <chrono>
 #include <csignal>
-#include <cstdint>
-#include <utility>
+#include <string>
 
 #include <spdlog/spdlog.h>
 
+#include "config/config.h"
 #include "http/routes.hpp"
-
-Application::Application(
-    std::string host,
-    std::uint16_t port
-)
-    : m_host(std::move(host))
-    , m_port(port)
-    , m_server()
-{ }
 
 void Application::run()
 {
@@ -34,6 +25,10 @@ void Application::run()
 
     http::setup_routes(m_server);
 
-    spdlog::info("正在启动后端服务，监听 {}:{}。", m_host, m_port);
-    m_server.listen(m_host, static_cast<int>(m_port));
+    // config::init() 已校验 SERVER_PORT 为有效整数，这里可直接转换
+    const auto& host = config::get("SERVER_HOST");
+    const int port = std::stoi(config::get("SERVER_PORT"));
+
+    spdlog::info("正在启动后端服务，监听 {}:{}。", host, port);
+    m_server.listen(host, port);
 }
