@@ -15,4 +15,17 @@ import NavBar from '@/components/NavBar.vue'
 :global(body) {
   margin: 0;
 }
+
+main {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+@media (max-width: 768px) {
+  main {
+    padding: 24px 16px;
+  }
+}
 </style>

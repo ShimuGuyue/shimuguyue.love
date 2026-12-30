@@ -14,4 +14,11 @@
   --color-nav-border: #3f3a85;
 }
 
+/* 窄屏使用更矮的导航栏，与移动端折叠菜单配合 */
+@media (max-width: 768px) {
+  :root {
+    --navbar-height: 56px;
+  }
+}
+
 /* NavBar.vue 中使用的 --transition-speed 定义在 background.css 中 */
