@@ -3,9 +3,6 @@
  */
 #pragma once
 
-#include <cstdint>
-#include <string>
-
 #include <httplib.h>
 
 /**
@@ -16,24 +13,12 @@
 class Application
 {
 private:
-    std::string m_host;        ///< HTTP 服务监听地址。
-    std::uint16_t m_port;      ///< HTTP 服务监听端口。
     httplib::Server m_server;  ///< HTTP 服务。
 
 public:
     /**
-     * @brief 构造应用。
-     * @param host HTTP 服务监听地址。
-     * @param port HTTP 服务监听端口。
-     */
-    Application(
-        std::string host,
-        std::uint16_t port
-    );
-
-    /**
      * @brief 启动后端进程，阻塞至服务停止。
-     * @details 忽略 SIGPIPE，避免对端断开连接时进程被终止。
+     * @details 忽略 SIGPIPE，避免对端断开连接时进程被终止；监听地址与端口从配置中读取。
      */
     void run();
 
